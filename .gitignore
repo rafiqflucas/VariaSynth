@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+
+# Node / Vite
+node_modules/
+web/dist/
+
+# Built frontend (produced by `npm run build` in web/)
+src/VariaSynth.Api/wwwroot/
+
+# Runtime data: uploaded recordings, voice profiles, generated speech
+src/VariaSynth.Api/data/
+data/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

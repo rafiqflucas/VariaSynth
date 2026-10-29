@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>VariaSynth.Api</RootNamespace>
+    <UserSecretsId>variasynth-api</UserSecretsId>
+    <WebDir>$(MSBuildProjectDirectory)/../../web</WebDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VariaSynth.Core\VariaSynth.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    Builds the React UI into wwwroot the first time the API is built, so `dotnet run` works out of the box.
+    Requires Node.js 18+. Skip with: dotnet build -p:SkipWebBuild=true
+  -->
+  <Target Name="BuildWebUi" BeforeTargets="Build"
+          Condition="'$(SkipWebBuild)' != 'true' And !Exists('$(MSBuildProjectDirectory)/wwwroot/index.html') And Exists('$(WebDir)/package.json')">
+    <Message Importance="high" Text="VariaSynth: building the web UI (first build only; needs Node.js)..." />
+    <Exec Command="npm install --no-audit --no-fund" WorkingDirectory="$(WebDir)" Condition="!Exists('$(WebDir)/node_modules')" ContinueOnError="true" />
+    <Exec Command="npm run build" WorkingDirectory="$(WebDir)" ContinueOnError="true">
+      <Output TaskParameter="ExitCode" PropertyName="WebBuildExitCode" />
+    </Exec>
+    <Warning Condition="'$(WebBuildExitCode)' != '0'" Text="The web UI could not be built. Install Node.js 18+ and run 'npm install' and 'npm run build' in the web folder." />
+  </Target>
+
+</Project>
