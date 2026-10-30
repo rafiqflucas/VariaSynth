@@ -36,7 +36,7 @@ Build custom voices. Record yourself reading a preset script (or upload a record
 ## Getting started
 
 Prerequisites:
-- [.NET 8 SDK](https://dotnet.microsoft.com/download) (or newer)
+- [.NET SDK](https://dotnet.microsoft.com/download) 8 or newer. The app targets .NET 8 and runs on a newer runtime (9, 10, …) when 8 isn't installed.
 - [Node.js 18+](https://nodejs.org/)
 - Optional: [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) for offline speech (`sudo apt install espeak-ng`, `brew install espeak-ng`, or the Windows `.msi`)
 
@@ -47,6 +47,8 @@ dotnet run --project src/VariaSynth.Api
 Open http://localhost:5080. The first build installs the web dependencies and builds the UI into `src/VariaSynth.Api/wwwroot` automatically. To do that step yourself, run `npm install && npm run build` in `web/`.
 
 Microphone recording needs a secure context, so use `http://localhost` (not a LAN IP) or put the app behind HTTPS.
+
+If `dotnet run` says *"You must install or update .NET to run this application"*, run `dotnet --list-runtimes`. You need some version of `Microsoft.AspNetCore.App` 8.0 or newer. An SDK-only install normally includes it; if it is missing, install the matching ASP.NET Core Runtime from https://dotnet.microsoft.com/download.
 
 ### Development with hot reload
 
