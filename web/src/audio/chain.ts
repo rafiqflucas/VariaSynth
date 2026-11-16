@@ -9,14 +9,16 @@ import { CUT_STAGE_Q, EQ_FREQUENCIES, EQ_Q, HIGH_CUT_OFF, LOW_CUT_OFF, clamp, db
  * sound identical. Stereo throughout:
  *
  *   input → low cut → high cut → 10× peaking EQ → drive → compressor → makeup → echo ─┬→ dry ──────────┐
- *                                                                                     └→ reverb → wet ─┴→ output gain → limiter → output
+ *                                                                                     └→ reverb → wet ─┴→ output gain → limiter → ceiling → output
  *
  * - Low and high cut are 4th-order Butterworth filters that stay in circuit at their end stops;
  *   `eqResponseDb` in settings.ts draws exactly these filters and the EQ.
  * - Drive is a single path through a wave shaper whose curve goes from a straight line to tanh.
  * - The echo is a worklet (echo.worklet.ts); everything else is a native node.
  * - The reverb is a convolver with a synthetic room that depends only on `room` and the sample rate.
- * - The final limiter only catches peaks that big boosts push past full scale.
+ * - The final limiter only works on peaks that big boosts push toward full scale. It is a compressor,
+ *   so a sudden peak gets past it for a moment; the ceiling after it is what guarantees that nothing
+ *   leaves the chain above full scale (an export would clip there, a loudspeaker distort).
  *
  * The shaper (oversampling) and both compressors (look-ahead) delay the signal. Nothing in here may
  * add such a path to an undelayed copy of the same signal: that is a comb filter. The reverb send is
@@ -36,6 +38,12 @@ export interface EffectsChain {
 
 const LIMITER_THRESHOLD = -1.5;
 const LIMITER_RATIO = 20;
+/** Where the ceiling starts to bend the wave, and the level no sample can exceed (linear; -1 and -0.2 dBFS). */
+const CEILING_KNEE = 0.891;
+const CEILING_TOP = 0.977;
+/** Range of the ceiling's curve as a multiple of full scale: what gets past the limiter is at most a few dB over. */
+const CEILING_HEADROOM = 4;
+const CEILING_CURVE_POINTS = 8193;
 const COMPRESSOR_KNEE = 12;
 /**
  * The input level (dBFS) at which the compressor's static curve loses as much as a voice in this app
@@ -193,13 +201,20 @@ export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
   );
   reverbGate.connect(wet).connect(outputGain);
 
-  const output = ctx.createDynamicsCompressor();
-  output.threshold.value = LIMITER_THRESHOLD;
-  output.knee.value = 0;
-  output.ratio.value = LIMITER_RATIO;
-  output.attack.value = 0.001;
-  output.release.value = 0.08;
-  outputGain.connect(output);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = LIMITER_THRESHOLD;
+  limiter.knee.value = 0;
+  limiter.ratio.value = LIMITER_RATIO;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.08;
+  // The node adds makeup gain of its own after limiting; taken off again here, together with the
+  // scaling that keeps peaks of up to CEILING_HEADROOM inside the range a shaper accepts.
+  const ceilingIn = ctx.createGain();
+  ceilingIn.gain.value = dbToGain(-autoMakeupDb(LIMITER_THRESHOLD, LIMITER_RATIO)) / CEILING_HEADROOM;
+  // Not oversampled: that would delay the signal, and the curve is a straight line except on the rare peak.
+  const output = ctx.createWaveShaper();
+  output.curve = ceilingCurve();
+  outputGain.connect(limiter).connect(ceilingIn).connect(output);
 
   let echoParams: EchoParams = { mix: 0, timeMs: 280, feedback: 0 };
   const createEcho = () => {
@@ -331,7 +346,7 @@ export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
       set(wet.gain, s.reverb * 0.9, immediate);
       set(dry.gain, 1 - s.reverb * 0.5, immediate);
 
-      set(outputGain.gain, dbToGain(s.output - autoMakeupDb(LIMITER_THRESHOLD, LIMITER_RATIO)), immediate);
+      set(outputGain.gain, dbToGain(s.output), immediate);
     },
     flush() {
       echo.port.postMessage({ type: 'reset', holdSeconds } satisfies EchoMessage);
@@ -346,7 +361,7 @@ export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
       if (roomTimer === undefined) roomTimer = setTimeout(emptyRoom, FLUSH_FADE_SECONDS * 1000);
     },
     limiterReductionDb() {
-      return output.reduction;
+      return limiter.reduction;
     },
     dispose() {
       driveRebuild.cancel();
@@ -355,7 +370,7 @@ export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
       drive.dispose();
       reverb.dispose();
       removeEcho();
-      for (const node of [...tone, compressor, makeup, echoOut, dry, reverbSend, reverbGate, wet, outputGain, output]) node.disconnect();
+      for (const node of [...tone, compressor, makeup, echoOut, dry, reverbSend, reverbGate, wet, outputGain, limiter, ceilingIn, output]) node.disconnect();
     },
   };
 }
@@ -502,6 +517,26 @@ function driveLevel(gain: number): number {
     power += y * y * Math.exp(-x / scale) * (dx / scale);
   }
   return (gain * SPEECH_RMS) / Math.sqrt(power);
+}
+
+// ---------- Ceiling ----------
+
+/**
+ * The curve of the last node in the chain, for input scaled down by CEILING_HEADROOM: a straight
+ * line up to CEILING_KNEE, then bending over (with no corner) toward CEILING_TOP, which it never
+ * reaches. Below the knee the signal passes through untouched.
+ */
+function ceilingCurve(): Float32Array {
+  const curve = new Float32Array(CEILING_CURVE_POINTS);
+  const half = (CEILING_CURVE_POINTS - 1) / 2;
+  const room = CEILING_TOP - CEILING_KNEE;
+  for (let i = 0; i < CEILING_CURVE_POINTS; i++) {
+    const x = ((i - half) / half) * CEILING_HEADROOM;
+    const a = Math.abs(x);
+    const y = a <= CEILING_KNEE ? a : CEILING_KNEE + room * Math.tanh((a - CEILING_KNEE) / room);
+    curve[i] = x < 0 ? -y : y;
+  }
+  return curve;
 }
 
 // ---------- Compressor ----------

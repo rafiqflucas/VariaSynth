@@ -270,7 +270,7 @@ export class AudioEngine {
   private disconnectNode(): void {
     this.chain?.flush();
     if (!this.node) return;
-    this.node.port.postMessage({ type: 'pause' } satisfies ShifterMessage);
+    this.node.port.postMessage({ type: 'close' } satisfies ShifterMessage);
     this.node.port.onmessage = null;
     this.node.disconnect();
     this.node = null;

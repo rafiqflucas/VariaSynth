@@ -1187,6 +1187,64 @@ describe('texture', () => {
   });
 });
 
+describe('timbre on noise', () => {
+  it('keeps consonants and room noise smooth and at their level when the timbre moves', () => {
+    // Noise marks are 5 ms apart. Grains that shrank with the timbre left gaps between them: the
+    // noise was chopped at 200 Hz (a buzz), and grains that grew piled up and lost level.
+    const hiss = speech(SR, [noise(3, 0.05)]);
+    const grainRate = SR / Math.round(SR * 0.005);
+    /** How strongly the loudness of `x` pulses at the grain rate: 0 for steady noise, towards 1 for chopped. */
+    const chop = (x: Float32Array) => {
+      let re = 0;
+      let im = 0;
+      let sum = 0;
+      for (let i = Math.round(0.5 * SR); i < Math.round(2.5 * SR); i++) {
+        const e = x[i] * x[i];
+        const a = (2 * Math.PI * grainRate * i) / SR;
+        re += e * Math.cos(a);
+        im += e * Math.sin(a);
+        sum += e;
+      }
+      return (2 * Math.hypot(re, im)) / sum;
+    };
+    const source = rmsDb(hiss.samples, 0.5 * SR, 2.5 * SR);
+    const rows: string[] = [];
+    const checks: (() => void)[] = [];
+    for (const st of [-6, -3, -1, 0, 1, 3, 6]) {
+      const out = renderMono(hiss, { formant: Math.pow(2, st / 12) });
+      const pulsing = chop(out);
+      const level = rmsDb(out, 0.5 * SR, 2.5 * SR) - source;
+      rows.push(`${st > 0 ? '+' : ''}${st}: ${pulsing.toFixed(3)}, ${level.toFixed(1)} dB`);
+      checks.push(() => {
+        expect(pulsing, `chopping at timbre ${st}`).toBeLessThan(0.06);
+        // Reading between samples averages neighbours, which costs full-band white noise a third of
+        // its power (1.8 dB); a real consonant, which has little at the very top, loses less.
+        expect(Math.abs(level), `level at timbre ${st}`).toBeLessThan(st === 0 ? 0.1 : 2.2);
+      });
+    }
+    console.log(`white noise by timbre (st: pulsing at the grain rate, level): ${rows.join(' | ')}`);
+    for (const check of checks) check();
+  });
+
+  it('still moves the colour of the noise with the timbre', () => {
+    // Noise with a peak at 2 kHz: a smaller vocal tract moves it up, a larger one down.
+    const src = speech(SR, [noise(3, 0.05)]);
+    const r = Math.exp((-Math.PI * 300) / SR);
+    let y1 = 0;
+    let y2 = 0;
+    for (let i = 0; i < src.samples.length; i++) {
+      const y = src.samples[i] + 2 * r * Math.cos((2 * Math.PI * 2000) / SR) * y1 - r * r * y2;
+      y2 = y1;
+      y1 = y;
+      src.samples[i] = y * 0.1;
+    }
+    const peak = (x: ArrayLike<number>) => strongestThirdOctave(powerSpectrum(x, 0.5 * SR, 2.5 * SR), SR).centreHz;
+    const natural = peak(renderMono(src));
+    expect(peak(renderMono(src, { formant: Math.pow(2, 6 / 12) }))).toBeGreaterThan(natural * 1.25);
+    expect(peak(renderMono(src, { formant: Math.pow(2, -6 / 12) }))).toBeLessThan(natural / 1.25);
+  });
+});
+
 describe('layers', () => {
   it('tunes the doubles up and down by the detune', () => {
     const src = voice(2, (t) => 120 + 30 * t);
@@ -1289,11 +1347,22 @@ describe('layers', () => {
     const high = renderMono(src, { harmony: 1, harmonyInterval: 12 });
     expect(strongestThirdOctave(powerSpectrum(high, 0.5 * SR, 2.5 * SR), SR).band).toBe(strongestThirdOctave(powerSpectrum(src.samples, 0.5 * SR, 2.5 * SR), SR).band);
 
-    // Never so low that its grains stop overlapping: with the voice already an octave down, the
-    // harmony an octave below that is lifted back up.
-    const low = render(src, { pitch: 0.5, harmony: 1, harmonyInterval: -12 });
-    const lowest = Math.min(...low.grains.filter((g) => g.stream === STREAM.harmony).map((g) => g.f0));
-    expect(lowest).toBeGreaterThanOrEqual(0.5 * 150 * 0.99);
+    // It stays the interval that was asked for, however low that is and whatever the pitch and
+    // timbre: an octave down must never fold back up into unison with the main voice.
+    for (const [interval, params] of [
+      [-12, {}],
+      [-12, { pitch: Math.pow(2, -2 / 12) }],
+      [-12, { pitch: 0.5 }],
+      [-12, { formant: Math.pow(2, 3 / 12) }],
+      [-5, { pitch: Math.pow(2, -5 / 12) }],
+      [-12, { pitch: 2, formant: 0.75 }],
+    ] as [number, Partial<ShifterParams>][]) {
+      const main = 150 * (params.pitch ?? 1);
+      const grains = render(src, { ...params, harmony: 1, harmonyInterval: interval }).grains.filter((g) => g.stream === STREAM.harmony);
+      expect(grains.length).toBeGreaterThan(100);
+      // Within the few cents the harmony wanders.
+      for (const g of grains) expect(Math.abs(semitones(g.f0 / main) - interval), `interval ${interval} with ${JSON.stringify(params)}`).toBeLessThan(0.1);
+    }
   });
 
   it('keeps every layer locked to the main voice through speed, pauses and drawl', () => {

@@ -25,7 +25,9 @@ export type ShifterMessage =
   | { type: 'pause' }
   | { type: 'seek'; seconds: number }
   | { type: 'loop'; enabled: boolean; start?: number; end?: number }
-  | { type: 'bypass'; enabled: boolean };
+  | { type: 'bypass'; enabled: boolean }
+  /** The node is being thrown away: stop processing so the browser can free it and its copy of the recording. */
+  | { type: 'close' };
 
 export interface ShifterState {
   type: 'state';
@@ -42,8 +44,9 @@ class VoiceShifterProcessor extends AudioWorkletProcessor {
   private readonly reportEvery: number;
   private sinceReport = 0;
   private lastPlaying = false;
-  /** Blocks of silence left before a delayed start. */
-  private startInBlocks = 0;
+  /** Blocks of silence left before a delayed start; -1 when no start is pending. */
+  private startInBlocks = -1;
+  private closed = false;
 
   constructor(options: AudioWorkletNodeOptions) {
     super();
@@ -82,6 +85,9 @@ class VoiceShifterProcessor extends AudioWorkletProcessor {
       case 'bypass':
         engine.setBypass(msg.enabled);
         break;
+      case 'close':
+        this.closed = true;
+        return;
     }
     this.report();
   }
@@ -99,9 +105,12 @@ class VoiceShifterProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    // A processor that keeps returning true is never collected, even with its node disconnected.
+    if (this.closed) return false;
     const output = outputs[0];
     const first = output[0];
-    if (this.startInBlocks > 0 && --this.startInBlocks === 0) this.engine.play();
+    // Counted down before rendering: the voice starts with the block after the last silent one.
+    if (this.startInBlocks >= 0 && this.startInBlocks-- === 0) this.engine.play();
     this.engine.render(first, output[1]);
     for (let c = 2; c < output.length; c++) output[c].set(first);
 

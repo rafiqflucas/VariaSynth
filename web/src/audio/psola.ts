@@ -847,7 +847,13 @@ export class PsolaEngine {
       this.emitVoiced(this.main, k);
     } else {
       hop = period;
-      let gain = hop / half; // Hann window sum normalisation for noise grains.
+      // A pulse shrinks or grows with the timbre; a noise grain that did the same would leave gaps
+      // between itself and its neighbours (a buzz at the grain rate) or pile up on them. It stays a
+      // period long and reads a longer or shorter stretch of noise instead. Resampled, it no longer
+      // lines up with its neighbours, hence the window whose overlaps add up in power.
+      const resampled = Math.abs(p.formant - 1) > 0.02;
+      if (resampled) g.half = Math.min(MAX_HALF_GRAIN, period);
+      let gain = hop / g.half; // Window sum normalisation for noise grains.
       let centre = this.positions[k];
       let repeated = false;
       if (k === this.lastMark && p.speed < this.map.stretchAt(k)) {
@@ -868,7 +874,7 @@ export class PsolaEngine {
       g.panR = 1;
       g.tilt = 0;
       if (p.tremor > 0) this.tremble();
-      this.writeGrain(repeated);
+      this.writeGrain(repeated || resampled);
       if (this.trace) this.trace({ stream: STREAM.main, time: c, mark: k, sourcePos: pos, f0: 0, gain: g.gain });
     }
 
@@ -1074,10 +1080,10 @@ export class PsolaEngine {
         // would stay locked in whatever phase they started, and the partials they share would add
         // or cancel for the whole word.
         const wanderCents = HARMONY_WANDER_CENTS * smoothNoise(Math.round(c), this.wanderPeriod, HARMONY_WANDER_SEED) * NOISE_UNIT;
+        // However low that is: below half the source pitch the grains stop overlapping and the
+        // voice turns into separate pulses, as the main voice does there too, but it stays the
+        // interval that was asked for.
         target *= Math.pow(2, (this.harmonyInScale ? this.tuneHarmony[k] : p.harmonyInterval) / 12 + wanderCents / 1200);
-        // Below half the source pitch the grains would no longer overlap: take the octave above instead.
-        const lowest = (0.5 * sr * Math.max(1, p.formant)) / period;
-        for (let i = 0; i < 4 && target < lowest; i++) target *= 2;
         level = this.harmonyLevel;
         g.panL = 1;
         g.panR = 1;
