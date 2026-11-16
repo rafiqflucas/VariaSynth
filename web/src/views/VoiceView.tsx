@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { TuningSettings } from '../api/types';
 import { audioEngine } from '../audio/engine';
-import { DEFAULT_SETTINGS, formatTime, maskSettings, sanitizeSettings, settingsEqual, type ModuleId } from '../audio/settings';
+import { DEFAULT_SETTINGS, formatTime, maskSettings, noteName, sanitizeSettings, settingsEqual, type ModuleId } from '../audio/settings';
 import { Avatar, EmptyState } from '../components/common';
 import { CheckIcon, InfoIcon, SlidersIcon, SpeakIcon, Spinner } from '../components/Icons';
 import { toast } from '../components/Toaster';
@@ -108,7 +108,7 @@ export function VoiceView({ voiceId, tab, onChanged }: VoiceViewProps) {
         <div className="voice-header-text">
           <EditableName name={profile.name} onSave={rename} />
           <p className="faint">
-            {profile.summary.pitch.register} register · {Math.round(profile.summary.pitch.medianHz)} Hz ({profile.summary.pitch.note}) ·{' '}
+            {profile.summary.pitch.register} register · {Math.round(profile.summary.pitch.medianHz)} Hz ({noteName(profile.summary.pitch.medianHz)}) ·{' '}
             {formatTime(profile.summary.durationSeconds)} recorded
             {profile.summary.wordsPerMinute ? ` · ${profile.summary.wordsPerMinute} wpm` : ''}
           </p>

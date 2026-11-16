@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { TuningSettings, VoiceProfile } from '../api/types';
 import { audioEngine } from '../audio/engine';
-import { formatTime } from '../audio/settings';
+import { formatTime, noteName } from '../audio/settings';
 import { forgetSource } from '../audio/source';
 import { downloadBlob, safeFileName } from '../audio/wav';
 import { Panel, QualityBadge, QualityList } from '../components/common';
@@ -22,7 +22,7 @@ export function Details({ voice, settings, onRename, onDeleted }: { voice: Voice
   const script = scripts.data?.find((x) => x.id === voice.scriptId);
 
   const stats: [string, string][] = [
-    ['Median pitch', s.pitch.medianHz > 0 ? `${s.pitch.medianHz.toFixed(0)} Hz (${s.pitch.note})` : '–'],
+    ['Median pitch', s.pitch.medianHz > 0 ? `${s.pitch.medianHz.toFixed(0)} Hz (${noteName(s.pitch.medianHz)})` : '–'],
     ['Pitch range', s.pitch.medianHz > 0 ? `${s.pitch.lowHz.toFixed(0)}–${s.pitch.highHz.toFixed(0)} Hz (${s.pitch.rangeSemitones.toFixed(1)} st)` : '–'],
     ['Register', s.pitch.register],
     ['Voiced speech', `${s.pitch.voicedPercent.toFixed(0)}%`],

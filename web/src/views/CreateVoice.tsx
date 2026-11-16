@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { api } from '../api/client';
 import type { VoiceProfile, VoiceScript } from '../api/types';
 import { MicRecorder } from '../audio/recorder';
-import { formatTime } from '../audio/settings';
+import { formatTime, noteName } from '../audio/settings';
 import { decodeAudioFile, encodeWav } from '../audio/wav';
 import { EmptyState, LevelMeter, QualityBadge, QualityList } from '../components/common';
 import { ArrowLeftIcon, CheckIcon, MicIcon, SlidersIcon, Spinner, StopIcon, UploadIcon } from '../components/Icons';
@@ -473,7 +473,7 @@ function Results({ voice, onAnother }: { voice: VoiceProfile; onAnother: () => v
         <div className="stat-row">
           <div className="stat">
             <span className="stat-value">{Math.round(s.pitch.medianHz)} Hz</span>
-            <span className="stat-label">Median pitch ({s.pitch.note})</span>
+            <span className="stat-label">Median pitch ({noteName(s.pitch.medianHz)})</span>
           </div>
           <div className="stat">
             <span className="stat-value">{s.pitch.register}</span>
