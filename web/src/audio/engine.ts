@@ -252,6 +252,9 @@ export class AudioEngine {
 
   /** How hard the output limiter is working right now, in dB (0 or negative). */
   limiterReductionDb(): number {
+    // A limiter that has just started reports a reduction of some 17 dB that takes two seconds to
+    // decay, although it is not turning anything down (its meter starts at the bottom).
+    if (!this.ctx || this.ctx.currentTime < LIMITER_METER_SETTLE_SECONDS) return 0;
     return this.chain?.limiterReductionDb() ?? 0;
   }
 
@@ -278,6 +281,9 @@ export class AudioEngine {
     for (const listener of this.listeners) listener();
   }
 }
+
+/** Audio-clock time after which the limiter's own read-out can be believed. */
+const LIMITER_METER_SETTLE_SECONDS = 2.5;
 
 /** Frames quieter than this (-50 dBFS) are pauses and do not count toward loudness. */
 const LOUDNESS_GATE = 1e-5;
