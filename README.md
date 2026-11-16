@@ -25,7 +25,7 @@ Every control responds to drag, scroll wheel and arrow keys. Double-click resets
 | Texture | Breath, Whisper, Rasp, Growl, Effort | Air on top of the voice; replacing the voiced buzz with noise shaped like your voice, up to a full whisper; hoarse roughness; a vocal-fry rattle below the voice; soft and relaxed versus pressed and projected |
 | Layers | Double, Harmony | Two detuned copies spread left and right for a thicker sound; a second voice at a musical interval that follows the melody |
 | Tone | EQ curve, Low cut, High cut, De-ess | A 10-band equalizer you draw on, over your voice's own spectrum; steep filters for phone and radio sounds, dragged from grips on the curve; taming harsh "s" sounds |
-| Colour & dynamics | Clean, Compress, Drive, Lo-fi, Robot | Turning down room noise between words; evening out loud and soft; saturation; crunchy digital degradation; metallic ring modulation |
+| Colour & dynamics | Clean, Compress, Drive, Lo-fi, Robot | Turning down room noise between words; evening out loud and soft; saturation; a lowered sample rate and word length, like an old game console; metallic ring modulation |
 | Space | Reverb, Echo | A synthetic room from booth to cathedral; a repeating echo |
 
 Secondary controls (vibrato rate, auto-tune key, scale and glide, detune and width of the doubles, robot tone, room size, echo time and repeats, individual EQ band faders) sit behind each section's **More**.
@@ -38,7 +38,7 @@ Tools for working by ear:
 - **Versions:** keep two versions of the whole desk and blend every control between them with one slider. **Amount** turns the whole tuning down toward your natural voice or exaggerates it.
 - **Changed** lists every control that differs from your natural voice; click one to jump to it, × to undo just that.
 - **Borrow from another voice** proposes the pitch, pace and tone balance of another voice in your library and applies them only when you confirm.
-- Undo/redo, "surprise me", a level meter that shows when the safety limiter is working, and readouts of the resulting pitch and length.
+- Undo/redo (a drag is one step; a preset, reset or random voice is always a step of its own), "surprise me", a level meter that shows when the safety limiter is working, and readouts of the resulting pitch and length.
 
 Settings autosave to the voice. Export renders the tuned recording to a stereo WAV file offline, faster than real time, with the same code that plays it live.
 
@@ -125,8 +125,10 @@ Web Audio chain:
 - **Pitch marks** are computed once on the server. Voiced marks sit on glottal pulses and unvoiced marks are evenly spaced. The browser's grain engine overlap-adds Hann-windowed two-period grains at a new spacing (pitch), resamples each grain (formant), and reads the source through a time map (speed, pauses, drawl). Because the marks are precomputed, every control can move while audio plays.
 - **What the engine knows about each mark** (`web/src/audio/marks.ts`): whether it is a pause, a consonant or a vowel, how loud it is, and where it sits in its phrase. Pauses, emphasis, endings, diction and noise clean-up are rules over that map, not edits on a timeline, so they also apply to anything the voice speaks later.
 - **One clock.** Extra voices (doubles, harmony, the whisper/breath voice) read the main voice's position history, so they cannot drift apart. Modulation is a function of output time and per-mark tables, never of playback history, and all randomness is seeded: an export is repeatable and matches what was auditioned.
-- **Whisper and breath** re-use the speaker's own grains at random times and polarities, which removes the pitch but keeps the vocal-tract resonances, instead of adding white noise.
+- **Whisper and breath** come from a noise voice built out of the speaker's own grains: one-period slices scattered at random times and polarities, with the low end filtered off. That removes the pitch but keeps the vocal-tract resonances, so it sounds like the same person whispering instead of white noise laid on top.
+- **De-ess, Robot and Lo-fi** run in the worklet after the grain engine (`web/src/audio/post.ts`). De-ess splits the voice at 3.5 kHz and turns the upper band down only while it dominates the sound, so it acts on how hissy a moment is and not on how loud the recording is.
 - The live player and the WAV export use the same worklet and effects chain (`web/src/audio/chain.ts`). The export starts with a short silent pre-roll (cut off afterwards) so the compressor has settled before the first word.
+- **Level.** Compress and Drive are compensated so the voice keeps its own loudness as they rise, and a limiter at the end catches peaks from big boosts. Presets can therefore be compared without one winning by being louder.
 - **Voice match** (`SpeechService.ComputeMatch`) compares the median pitch and octave-band spectrum of a generated clip with your recording. It turns the difference into pitch and EQ offsets that are layered under your tuning.
 - **One contract for settings.** `web/src/audio/tuning-ranges.json` is generated from the UI's parameter table; a vitest test and an xUnit test both read it, so the browser and the server cannot disagree about a range or default. Factory presets live in `src/VariaSynth.Core/Voices/factory-presets.json` and are rendered through the engine by a test.
 
@@ -141,8 +143,9 @@ src/VariaSynth.Core/        Audio (WAV, resampler, FFT, biquad), Analysis (YIN, 
                             quality), Voices (profiles, tuning, presets, file store), Scripts, Speech engines
 src/VariaSynth.Api/         Minimal API endpoints, problem-details errors, SPA hosting
 tests/VariaSynth.Tests/     xUnit unit + integration tests (WebApplicationFactory)
-web/src/audio/              Settings table, mark analysis, PSOLA grain engine, post effects, echo, AudioWorklets,
-                            Web Audio chain, recorder, offline render, WAV encoder
+web/src/audio/              Settings table (settings.ts), mark analysis (marks.ts), PSOLA grain engine (psola*.ts),
+                            post effects (post.ts), echo, AudioWorklets, Web Audio chain (chain.ts), recorder,
+                            offline render, WAV encoder
 web/src/components/         Fader, Knob, Stepper, XY pad, EQ curve, section panels, waveform, transport, hint bar
 web/src/views/              Create-voice wizard, Studio, Speak, Details
 ```
