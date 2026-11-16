@@ -28,13 +28,13 @@ Every control responds to drag, scroll wheel and arrow keys. Double-click resets
 | Colour & dynamics | Clean, Compress, Drive, Lo-fi, Robot | Turning down room noise between words; evening out loud and soft; saturation; a lowered sample rate and word length, like an old game console; metallic ring modulation |
 | Space | Reverb, Echo | A synthetic room from booth to cathedral; a repeating echo |
 
-Secondary controls (vibrato rate, auto-tune key, scale and glide, detune and width of the doubles, robot tone, room size, echo time and repeats, individual EQ band faders) sit behind each section's **More**.
+Secondary controls (vibrato rate, auto-tune key, scale and glide, detune and width of the doubles, robot tone, room size, echo time and repeats, individual EQ band faders) sit behind each section's **More**. The **Output** knob beside the level meter sets the final level (−24 to +12 dB).
 
 Tools for working by ear:
 - **Sections** can each be switched off to hear what they contribute (Alt-click to hear one alone), reset, or folded away. Nothing is lost when a section is off.
 - **Original / Tuned** compares at equal loudness, so the choice is about character and not about which is louder.
 - **Loop a phrase:** double-click a phrase in the waveform, or drag across any part of it, and it repeats while you adjust. Export then offers just that selection.
-- **Presets:** whole voices (Warm Narrator, Confident, Elder, Monster, Sung, Robot…) replace everything; presets marked **+** (Soft Whisper, Telephone, Walkie-Talkie, Cathedral, Canyon Echo…) only set their own section, so they stack with what you have. Save your own.
+- **Presets:** whole voices (Warm Narrator, Confident, Elder, Monster, Sung, Robot…) replace everything. Presets marked **+** (Soft Whisper, Telephone, Walkie-Talkie, Cathedral, Canyon Echo…) replace only their own sections and leave the rest of the voice alone, so a whisper, a telephone line and a cathedral can be layered on any voice. Presets you save yourself are whole voices.
 - **Versions:** keep two versions of the whole desk and blend every control between them with one slider. **Amount** turns the whole tuning down toward your natural voice or exaggerates it.
 - **Changed** lists every control that differs from your natural voice; click one to jump to it, × to undo just that.
 - **Borrow from another voice** proposes the pitch, pace and tone balance of another voice in your library and applies them only when you confirm.
@@ -118,7 +118,7 @@ record / decode any format → 16-bit WAV ──upload──▶  decode → resa
 AudioWorklet (pure TypeScript, unit-tested):
   mark analysis → TD-PSOLA grain engine → de-ess → robot → lo-fi
 Web Audio chain:
-  → low cut → high cut → 10 × peaking EQ → drive → compressor → echo → reverb → output → limiter
+  → low cut → high cut → 10 × peaking EQ → drive → compressor → echo → reverb → output → limiter → ceiling
   → speakers / offline WAV export
 ```
 
@@ -128,9 +128,9 @@ Web Audio chain:
 - **Whisper and breath** come from a noise voice built out of the speaker's own grains: one-period slices scattered at random times and polarities, with the low end filtered off. That removes the pitch but keeps the vocal-tract resonances, so it sounds like the same person whispering instead of white noise laid on top.
 - **De-ess, Robot and Lo-fi** run in the worklet after the grain engine (`web/src/audio/post.ts`). De-ess splits the voice at 3.5 kHz and turns the upper band down only while it dominates the sound, so it acts on how hissy a moment is and not on how loud the recording is.
 - The live player and the WAV export use the same worklet and effects chain (`web/src/audio/chain.ts`). The export starts with a short silent pre-roll (cut off afterwards) so the compressor has settled before the first word.
-- **Level.** Compress and Drive are compensated so the voice keeps its own loudness as they rise, and a limiter at the end catches peaks from big boosts. Presets can therefore be compared without one winning by being louder.
+- **Level.** Compress and Drive are compensated so the voice keeps its own loudness as they rise, so presets can be compared without one winning by being louder. At the end a limiter turns down peaks that big boosts push toward full scale, and a ceiling behind it guarantees that nothing leaves above it: an export never clips.
 - **Voice match** (`SpeechService.ComputeMatch`) compares the median pitch and octave-band spectrum of a generated clip with your recording. It turns the difference into pitch and EQ offsets that are layered under your tuning.
-- **One contract for settings.** `web/src/audio/tuning-ranges.json` is generated from the UI's parameter table; a vitest test and an xUnit test both read it, so the browser and the server cannot disagree about a range or default. Factory presets live in `src/VariaSynth.Core/Voices/factory-presets.json` and are rendered through the engine by a test.
+- **One contract for settings.** `web/src/audio/tuning-ranges.json` lists every setting with its range and default. A vitest test checks it against the UI's parameter table and an xUnit test checks it against the server's settings record, so the browser and the server cannot disagree about a name, range or default: change one side and a test tells you to change the file and the other side. Factory presets live in `src/VariaSynth.Core/Voices/factory-presets.json` and are rendered through the engine by a test.
 
 ### Adding a speech engine
 
@@ -155,7 +155,7 @@ web/src/views/              Create-voice wizard, Studio, Speak, Details
 | Method | Path | |
 | --- | --- | --- |
 | GET | `/api/scripts`, `/api/scripts/{id}` | Preset reading scripts |
-| GET / POST / DELETE | `/api/presets[/{id}]` | Factory + user tuning presets (`scope` lists the sections a preset sets) |
+| GET / POST / DELETE | `/api/presets[/{id}]` | Factory + user tuning presets. A factory preset's `scope` lists the sections it sets (`null` = the whole voice); presets you create are always whole voices |
 | GET | `/api/engines` | Speech engines and whether they are ready |
 | GET / POST | `/api/voices` | List; create from `multipart/form-data` (`name`, `scriptId`, `consent`, `audio` WAV) |
 | GET / PATCH / DELETE | `/api/voices/{id}` | Profile; update `name` / `settings` |

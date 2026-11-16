@@ -1,5 +1,5 @@
 {
-  "comment": "Generated from PARAMS in settings.ts (see settings.test.ts). The C# TuningSettings must agree: tests on both sides read this file.",
+  "comment": "Every setting with its range and default. Must equal PARAMS in settings.ts (settings.test.ts fails if not) and the C# TuningSettings (TuningContractTests): change all three together.",
   "eqBands": 10,
   "eqRange": 12,
   "params": [

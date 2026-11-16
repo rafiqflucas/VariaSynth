@@ -462,6 +462,8 @@ export class PsolaEngine {
       p.pitch !== old.pitch ||
       p.endingSemitones !== old.endingSemitones ||
       p.speed !== old.speed ||
+      p.pauses !== old.pauses ||
+      p.vowels !== old.vowels ||
       p.harmonyInterval !== old.harmonyInterval
     ) {
       this.tuneStale = true;
@@ -476,6 +478,7 @@ export class PsolaEngine {
           pitch: p.pitch,
           endingSemitones: p.endingSemitones,
           speed: p.speed,
+          stretch: this.map.stretch,
           glideMs: p.tuneGlideMs,
           key: p.tuneKey,
           scale: TUNE_SCALES[p.tuneScale].notes,

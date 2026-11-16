@@ -181,6 +181,8 @@ export interface TuneSettings {
   pitch: number;
   endingSemitones: number;
   speed: number;
+  /** How much longer than recorded each mark's stretch of the clip plays, before `speed` (pauses, drawl). */
+  stretch: ArrayLike<number>;
   glideMs: number;
   /** Tonic, 0 = C. */
   key: number;
@@ -205,6 +207,7 @@ export function fillTuning(source: ShifterSource, t: SourceTables, s: TuneSettin
   const diatonic = s.scale.length < 12;
   const refNote = s.f0Ref > 0 ? noteOf(s.f0Ref) : 0;
   const shift = 12 * Math.log2(s.pitch);
+  // The glide is a time the listener hears: in the source it is shorter where playback is slowed.
   const tau = (s.glideMs / 1000) * source.sampleRate * s.speed;
 
   let held = 0;
@@ -231,7 +234,7 @@ export function fillTuning(source: ShifterSource, t: SourceTables, s: TuneSettin
       corr = held - actual;
       interval = wantedInterval;
     } else {
-      const a = 1 - Math.exp(-(positions[k] - positions[k - 1]) / tau);
+      const a = 1 - Math.exp((-(positions[k] - positions[k - 1]) * s.stretch[k]) / tau);
       corr += (held - actual - corr) * a;
       interval += (wantedInterval - interval) * a;
     }

@@ -8,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddVariaSynth(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+// A body that cannot be read (bad JSON, a string where a number belongs) throws, so that it is answered
+// with problem details like every other error. Outside Development the default is a bare 400.
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
 long maxUpload = (builder.Configuration.GetValue<int?>($"{VariaSynthOptions.SectionName}:MaxUploadMegabytes") ?? 200) * 1024L * 1024L;

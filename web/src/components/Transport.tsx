@@ -3,7 +3,7 @@ import { audioEngine } from '../audio/engine';
 import { annotateMarks } from '../audio/marks';
 import { formatTime } from '../audio/settings';
 import { toShifterSource, type VoiceSource } from '../audio/source';
-import { useEngine, useShortcuts } from '../hooks/hooks';
+import { useEngine, useShortcuts, useStickyInset } from '../hooks/hooks';
 import { LoopIcon, PauseIcon, PlayIcon, Spinner, StopIcon, XIcon } from './Icons';
 import { Waveform } from './Waveform';
 
@@ -28,6 +28,8 @@ interface TransportProps {
 /** Play/pause, loop (whole clip or a selected phrase), loudness-matched A/B compare, level meter and a seekable waveform. */
 export function Transport({ source, loading, actions, extra, info, pitchScale = 1, showContour = false, shortcuts = true, sticky = false, resultSeconds }: TransportProps) {
   const engine = useEngine();
+  const root = useRef<HTMLDivElement>(null);
+  useStickyInset(root, '--sticky-top');
   const active = !!source && engine.sourceKey === source.key;
   const position = active ? engine.position : 0;
   const duration = source?.duration ?? 0;
@@ -54,7 +56,7 @@ export function Transport({ source, loading, actions, extra, info, pitchScale = 
   }, shortcuts);
 
   return (
-    <div className={`transport panel${sticky ? ' is-sticky' : ''}`}>
+    <div className={`transport panel${sticky ? ' is-sticky' : ''}`} ref={root}>
       <div className="transport-bar">
         <button
           className="btn-round btn-play"

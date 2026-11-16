@@ -36,7 +36,7 @@ import { ControlGroup, ModulePanel, ParamFader, ParamKnob, ParamStepper, type Pa
 import { toast } from '../components/Toaster';
 import { Transport } from '../components/Transport';
 import { XYPad } from '../components/XYPad';
-import { useAsync, useEngineValue, useShortcuts, useWheelSteps, type Undoable } from '../hooks/hooks';
+import { useAsync, useEngineValue, useShortcuts, useStickyInset, useWheelSteps, type Undoable } from '../hooks/hooks';
 
 const fmtHz = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 const MODULE = Object.fromEntries(MODULES.map((m) => [m.id, m])) as Record<ModuleId, (typeof MODULES)[number]>;
@@ -147,7 +147,9 @@ export function Studio({ voice, history, off, onOffChange, heard }: StudioProps)
     onToggle: (solo: boolean) => {
       if (solo) {
         // Alt-click: hear only this section; Alt-click again brings everything back.
-        const others = MODULES.map((m) => m.id).filter((m) => m !== id);
+        // Output has no panel (it is the knob by the meter), so it is never switched off: there
+        // would be no button to switch it back on.
+        const others = MODULES.map((m) => m.id).filter((m) => m !== id && m !== 'output');
         const alreadySolo = !off.has(id) && others.every((m) => off.has(m));
         onOffChange(new Set(alreadySolo ? [] : others));
         return;
@@ -484,7 +486,7 @@ function PresetBar({ voice, settings, history, onReplace }: { voice: VoiceProfil
         <button className="preset-toggle" onClick={toggleOpen} aria-expanded={open}>
           <ChevronIcon size={14} className="module-chevron" /> Presets
         </button>
-        <span className="faint small preset-note">A preset replaces the whole voice; one marked + only adds its own section.</span>
+        <span className="faint small preset-note">A preset replaces the whole voice; one marked + replaces only its own sections.</span>
         <div className="preset-actions">
           <button className="icon-btn" onClick={history.undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
             <UndoIcon />
@@ -536,7 +538,7 @@ function PresetBar({ voice, settings, history, onReplace }: { voice: VoiceProfil
                 return (
                   <span key={p.id} className={`chip${active ? ' is-active' : ''}${partial ? ' chip-partial' : ''}`}>
                     <button
-                      title={partial ? `${p.description} Only changes: ${sections}.` : `${p.description} Replaces the whole voice.`}
+                      title={partial ? `${p.description} Replaces only: ${sections}. The rest of the voice stays.` : `${p.description} Replaces the whole voice.`}
                       onClick={() => onReplace(applyPreset(settings, p))}
                       aria-pressed={active}
                     >
@@ -849,8 +851,10 @@ function ChangesStrip({ settings, onReset, onJump }: { settings: TuningSettings;
 /** Explains the control under the pointer; otherwise lists the shortcuts. Stays in view at the bottom of the window. */
 function HintBar() {
   const hint = useHint();
+  const ref = useRef<HTMLDivElement>(null);
+  useStickyInset(ref, '--sticky-bottom');
   return (
-    <div className="hint-bar" aria-live="off">
+    <div className="hint-bar" aria-live="off" ref={ref}>
       {hint ? (
         <>
           <strong>{hint.label}</strong>

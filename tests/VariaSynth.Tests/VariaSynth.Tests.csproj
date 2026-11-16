@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The settings contract shared with the web project, copied next to the tests so they find it wherever they are built. -->
+    <None Include="..\..\web\src\audio\tuning-ranges.json" Link="tuning-ranges.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\VariaSynth.Core\VariaSynth.Core.csproj" />
     <ProjectReference Include="..\..\src\VariaSynth.Api\VariaSynth.Api.csproj" />
   </ItemGroup>

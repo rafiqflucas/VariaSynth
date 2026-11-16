@@ -67,8 +67,15 @@ function useValueControl<T extends HTMLElement | SVGElement>(
   const emitTravel = (t: number) => emit(fromTravel(t, min, max, scale));
   /** Moves by a value amount on linear controls, or by the same share of the travel on log controls. */
   const nudge = (amount: number) => {
-    if (scale === 'log') emitTravel(travel() + amount / (max - min));
-    else emit(latest.current.value + amount);
+    const current = latest.current.value;
+    if (scale !== 'log') {
+      emit(current + amount);
+      return;
+    }
+    // Low on a log control a share of the travel is less than one step and would round back to
+    // where it was: move one step at least.
+    const next = fromTravel(travel() + amount / (max - min), min, max, scale);
+    emit(Math.abs(next - current) >= step ? next : current + Math.sign(amount) * step);
   };
 
   const wheelStep = props.wheelStep ?? Math.max(step, Math.round((max - min) / 48 / step) * step);

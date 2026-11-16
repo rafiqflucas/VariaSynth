@@ -262,6 +262,34 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_body_that_cannot_be_read_is_answered_with_problem_details_in_production_too()
+    {
+        // Outside Development the framework answers an unreadable body with a bare 400 unless told to throw.
+        using var production = factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using var client = production.CreateClient();
+        string id = Guid.NewGuid().ToString("N");
+
+        foreach (var (method, path, body) in new[]
+        {
+            (HttpMethod.Post, $"/api/voices/{id}/match", "null"),
+            (HttpMethod.Post, $"/api/voices/{id}/match", "{\"targetVoiceId\":5}"),
+            (HttpMethod.Post, $"/api/voices/{id}/match", "{not json"),
+            (HttpMethod.Patch, $"/api/voices/{id}", "{\"settings\":{\"pitch\":\"abc\"}}"),
+            (HttpMethod.Patch, $"/api/voices/{id}", "{\"settings\":{\"eq\":[null,1]}}"),
+            (HttpMethod.Post, "/api/presets", "{\"name\":\"x\",\"settings\":{\"pitch\":\"abc\"}}"),
+        })
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+            var response = await client.SendAsync(request);
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{method} {path} {body}: {(int)response.StatusCode}");
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(400, problem.GetProperty("status").GetInt32());
+            Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("detail").GetString()));
+        }
+    }
+
+    [Fact]
     public async Task Presets_say_which_sections_they_set()
     {
         var presets = (await _client.GetFromJsonAsync<JsonElement>("/api/presets")).EnumerateArray().ToList();

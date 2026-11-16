@@ -42,7 +42,8 @@ export class TimeMap {
   pauses = 1;
   vowels = 1;
 
-  private readonly stretch: Float64Array;
+  /** How much longer than recorded each segment plays, before `speed` (one value per mark). */
+  readonly stretch: Float64Array;
   private readonly pauseWeight: Float32Array;
   private readonly vowelWeight: Float32Array;
   private readonly scratch = new MapCursor();

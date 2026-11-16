@@ -285,6 +285,9 @@ export function presetActive(current: TuningSettings, preset: { settings: Partia
  */
 export function mixSettings(a: TuningSettings, b: TuningSettings, t: number): TuningSettings {
   t = clamp(t, 0, 1);
+  // The ends are the two versions exactly, dependent controls included, so each reads as itself.
+  if (t === 0) return { ...a, eq: [...a.eq] };
+  if (t === 1) return { ...b, eq: [...b.eq] };
   const out = { ...a, eq: a.eq.map((g, i) => roundTo(g + (b.eq[i] - g) * t, 0.5)) };
   for (const key of SCALAR_KEYS) {
     const spec = PARAMS[key];
@@ -303,10 +306,12 @@ export function mixSettings(a: TuningSettings, b: TuningSettings, t: number): Tu
 
 /**
  * Scales a whole tuning: 0 is the natural voice, 1 is `settings` as they are, and values above 1
- * exaggerate (each control stops at the end of its range). Discrete choices are kept.
+ * exaggerate (each control stops at the end of its range). Discrete choices and dependent controls
+ * are kept, except at 0, where nothing of them could be heard: that is the natural voice exactly.
  */
 export function scaleSettings(settings: TuningSettings, amount: number): TuningSettings {
   amount = clamp(amount, 0, 2);
+  if (amount === 0) return { ...DEFAULT_SETTINGS, eq: [...DEFAULT_SETTINGS.eq] };
   const out = { ...settings, eq: settings.eq.map((g) => clamp(roundTo(g * amount, 0.5), -EQ_RANGE, EQ_RANGE)) };
   for (const key of SCALAR_KEYS) {
     const spec = PARAMS[key];

@@ -535,6 +535,25 @@ describe('melody', () => {
     expect(late).toBeLessThan(1.1);
   });
 
+  it('keeps the glide time as it is heard when the voice is drawn out or slowed', () => {
+    const src = voice(4, (t) => 110 + 8 * t);
+    const near = (track: { t: number; note: number }[], t: number) => track.reduce((best, p) => (Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best)).note;
+    const rows: string[] = [];
+    for (const params of [{ vowels: 2 }, { speed: 0.5 }, { vowels: 2, speed: 2 }, { vowels: 0.6 }] as Partial<ShifterParams>[]) {
+      const notes = (glide: number) => mainGrains(render(src, { ...params, tune: 1, tuneGlideMs: glide }).grains).map((g) => ({ t: g.time / SR, note: noteOf(g.f0) }));
+      const hard = notes(0);
+      const soft = notes(150);
+      const at = hard.findIndex((p, i) => i > 20 && Math.round(p.note) !== Math.round(hard[i - 1].note));
+      const before = near(soft, hard[at].t - 0.01);
+      // 150 ms of output after the note change, whatever that is in the recording: one time constant.
+      const mid = near(soft, hard[at].t + 0.15) - before;
+      rows.push(`${JSON.stringify(params)} ${mid.toFixed(2)}`);
+      expect(mid, JSON.stringify(params)).toBeGreaterThan(0.5);
+      expect(mid, JSON.stringify(params)).toBeLessThan(0.78);
+    }
+    console.log(`auto-tune glide 150 ms, share of the step after 150 ms of output: ${rows.join(', ')}`);
+  });
+
   it('sings one note when the melody is flattened and tuned', () => {
     const src = voice(1.5, (t) => 110 + 60 * t);
     const out = renderMono(src, { intonation: 0, tune: 1 });

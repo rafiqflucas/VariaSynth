@@ -151,6 +151,14 @@ describe('mixSettings and scaleSettings', () => {
   it('ends exactly on the two versions and always yields valid settings', () => {
     expect(settingsEqual(mixSettings(a, b, 0), a)).toBe(true);
     expect(settingsEqual(mixSettings(a, b, 1), b)).toBe(true);
+    // Also when only one side uses a dependent control (robot tone, room size): in between it is
+    // taken from the side that uses it, but each end is its own version, or its button would not light.
+    const robot = tuned({ robot: 0.6, robotFreq: 55 });
+    const roomy = tuned({ reverb: 0.3, room: 0.3 });
+    expect(settingsEqual(mixSettings(roomy, robot, 0), roomy)).toBe(true);
+    expect(settingsEqual(mixSettings(roomy, robot, 1), robot)).toBe(true);
+    expect(mixSettings(roomy, robot, 0.5).robotFreq).toBe(55);
+    expect(mixSettings(roomy, robot, 0.5).room).toBe(0.3);
     for (let t = 0; t <= 1; t += 0.05) {
       const m = mixSettings(a, b, t);
       expect(settingsEqual(m, sanitizeSettings(m))).toBe(true);
@@ -184,7 +192,10 @@ describe('mixSettings and scaleSettings', () => {
     expect(none.speed).toBe(1);
     expect(none.lowCut).toBe(LOW_CUT_OFF);
     expect(none.reverb).toBe(0);
-    expect(none.tuneScale).toBe(1); // choices are kept
+    // At zero it is the natural voice exactly, so the Natural preset lights up and nothing reads as changed.
+    expect(settingsEqual(none, DEFAULT_SETTINGS)).toBe(true);
+    expect(settingsEqual(scaleSettings(tuned({ echo: 0.5, echoTime: 450, echoFeedback: 0.55, room: 0.7, reverb: 0.4 }), 0), DEFAULT_SETTINGS)).toBe(true);
+    expect(scaleSettings(a, 0.5).tuneScale).toBe(1); // choices are kept on the way there
     const more = scaleSettings(a, 1.5);
     expect(more.pitch).toBe(-6);
     expect(more.reverb).toBeCloseTo(0.3);

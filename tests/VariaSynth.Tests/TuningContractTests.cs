@@ -6,9 +6,10 @@ using VariaSynth.Core.Voices;
 namespace VariaSynth.Tests;
 
 /// <summary>
-/// The cross-language contract for tuning settings. <c>web/src/audio/tuning-ranges.json</c> is generated from
-/// the studio's PARAMS and checked against them by a vitest test; here the same file is checked against
-/// <see cref="TuningSettings"/>. A name, range or default changed on one side only fails one of the two.
+/// The cross-language contract for tuning settings. <c>web/src/audio/tuning-ranges.json</c> lists every
+/// setting with its range and default. A vitest test checks it against the studio's PARAMS; here the same
+/// file (copied into the test output by the project file) is checked against <see cref="TuningSettings"/>.
+/// A name, range or default changed on one side only fails one of the two.
 /// </summary>
 public class TuningContractTests
 {
@@ -17,7 +18,7 @@ public class TuningContractTests
     private sealed record Ranges(int EqBands, double EqRange, Param[] Params);
 
     private static readonly Ranges Contract = JsonSerializer.Deserialize<Ranges>(
-        File.ReadAllText(RepoFiles.Find("web/src/audio/tuning-ranges.json")), JsonDefaults.Files)!;
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "tuning-ranges.json")), JsonDefaults.Files)!;
 
     public static IEnumerable<object[]> Keys => Contract.Params.Select(p => new object[] { p.Key });
 

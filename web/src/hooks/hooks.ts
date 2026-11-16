@@ -167,12 +167,41 @@ export function useElementSize<T extends HTMLElement>(): [RefObject<T>, { width:
 }
 
 /**
+ * Tells the page how much of its top or bottom edge a sticky bar covers (as a CSS variable used for
+ * scroll-padding), so that a control scrolled into view by keyboard focus is not left underneath it.
+ */
+export function useStickyInset<T extends HTMLElement>(ref: RefObject<T>, variable: '--sticky-top' | '--sticky-bottom'): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const update = () => {
+      const style = getComputedStyle(el);
+      // On narrow screens the bar is not sticky and covers nothing.
+      if (style.position !== 'sticky') root.style.removeProperty(variable);
+      else root.style.setProperty(variable, `${Math.round((parseFloat(variable === '--sticky-top' ? style.top : style.bottom) || 0) + el.offsetHeight)}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      root.style.removeProperty(variable);
+    };
+  }, [ref, variable]);
+}
+
+/**
  * Which control the scroll wheel currently belongs to.
  *
  * On a long page, a wheel that scrolls the page must not change whatever fader happens to slide under
  * the pointer. So a control only takes the wheel once the person has actually moved the pointer over it
- * (or focused it) since the page last scrolled. Browsers send synthetic pointer events when content
- * moves under a still pointer; those are recognised by their unchanged screen position and ignored.
+ * since the page last scrolled. Browsers send synthetic pointer events when content moves under a
+ * still pointer; those are recognised by their unchanged screen position and ignored. Keyboard focus
+ * does not count: a fader stays focused after it was dragged, and would catch the wheel the next
+ * time the page scrolled it under the pointer.
  */
 let armed: Element | null = null;
 let lastScreenX = NaN;
@@ -211,7 +240,7 @@ export function useWheel<T extends HTMLElement | SVGElement>(ref: RefObject<T>, 
     if (!el) return;
     el.setAttribute('data-wheel', '');
     const listener = (e: Event) => {
-      if (armed !== el && document.activeElement !== el) return;
+      if (armed !== el) return;
       latest.current(e as WheelEvent);
     };
     el.addEventListener('wheel', listener, { passive: false });
@@ -219,7 +248,7 @@ export function useWheel<T extends HTMLElement | SVGElement>(ref: RefObject<T>, 
   }, [ref]);
 }
 
-/** Keyboard shortcuts that ignore typing in inputs. */
+/** Keyboard shortcuts that ignore typing in inputs (but not sliders and checkboxes, which take no text). */
 export function useShortcuts(handler: (e: KeyboardEvent) => void, enabled = true): void {
   const latest = useRef(handler);
   latest.current = handler;
@@ -227,7 +256,15 @@ export function useShortcuts(handler: (e: KeyboardEvent) => void, enabled = true
     if (!enabled) return;
     const listener = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      const typing =
+        target &&
+        (target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          (target.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes((target as HTMLInputElement).type)));
+      if (typing) return;
+      // From a slider or checkbox only Ctrl/Cmd shortcuts (undo, redo) apply: its own keys stay its own.
+      if (target?.tagName === 'INPUT' && !(e.ctrlKey || e.metaKey)) return;
       latest.current(e);
     };
     window.addEventListener('keydown', listener);
