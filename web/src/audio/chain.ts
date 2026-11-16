@@ -14,6 +14,10 @@ export interface EffectsChain {
   readonly input: AudioNode;
   readonly output: AudioNode;
   apply(settings: TuningSettings, immediate?: boolean): void;
+  /** Silences reverb and echo tails at once (on stop, seek and when the source changes). */
+  flush(): void;
+  /** Gain reduction of the output limiter right now, in dB (0 or negative). */
+  limiterReductionDb(): number;
   dispose(): void;
 }
 
@@ -28,6 +32,22 @@ export function autoMakeupDb(threshold: number, ratio: number): number {
 
 export function reverbSeconds(room: number): number {
   return 0.35 + room * 3.4;
+}
+
+/**
+ * Loads the AudioWorklet modules the chain needs into `ctx`. Call (and await) once per context
+ * before createEffectsChain.
+ */
+export async function loadChainModules(_ctx: BaseAudioContext): Promise<void> {}
+
+/** The fixed delay of the dry path through the chain, in seconds (offline export trims it). */
+export function chainLatencySeconds(_sampleRate: number): number {
+  return 0;
+}
+
+/** How long the chain keeps sounding after its input stops (reverb and echo tails), for offline export. */
+export function chainTailSeconds(s: TuningSettings): number {
+  return s.reverb > 0 ? reverbSeconds(s.room) + 0.2 : 0.3;
 }
 
 export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
@@ -123,6 +143,10 @@ export function createEffectsChain(ctx: BaseAudioContext): EffectsChain {
       set(dry.gain, 1 - s.reverb * 0.5, immediate);
 
       set(outputGain.gain, dbToGain(s.output - autoMakeupDb(LIMITER_THRESHOLD, LIMITER_RATIO)), immediate);
+    },
+    flush() {},
+    limiterReductionDb() {
+      return output.reduction;
     },
     dispose() {
       for (const node of [input, ...eq, driveDry, driveWet, shaper, driveSum, compressor, makeup, dry, convolver, wet, outputGain, output]) {

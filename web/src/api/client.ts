@@ -4,6 +4,7 @@ import type {
   TuningPreset,
   TuningSettings,
   VoiceAnalysis,
+  VoiceMatchSuggestion,
   VoiceProfile,
   VoiceScript,
 } from './types';
@@ -73,6 +74,8 @@ export const api = {
     request<VoiceProfile>('PATCH', voiceUrl(id), patch),
   deleteVoice: (id: string) => request<void>('DELETE', voiceUrl(id)),
   analysis: (id: string) => request<VoiceAnalysis>('GET', `${voiceUrl(id)}/analysis`),
+  /** Settings that move this voice toward another voice in the library. */
+  matchVoice: (id: string, targetVoiceId: string) => request<VoiceMatchSuggestion>('POST', `${voiceUrl(id)}/match`, { targetVoiceId }),
   audioUrl: (id: string, variant: 'processed' | 'original' = 'processed') =>
     `${voiceUrl(id)}/audio${variant === 'original' ? '?variant=original' : ''}`,
 

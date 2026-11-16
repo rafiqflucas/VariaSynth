@@ -1,0 +1,294 @@
+{
+  "comment": "Generated from PARAMS in settings.ts (see settings.test.ts). The C# TuningSettings must agree: tests on both sides read this file.",
+  "eqBands": 10,
+  "eqRange": 12,
+  "params": [
+    {
+      "key": "pitch",
+      "min": -12,
+      "max": 12,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "formant",
+      "min": -6,
+      "max": 6,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "intonation",
+      "min": 0,
+      "max": 2,
+      "default": 1,
+      "integer": false
+    },
+    {
+      "key": "ending",
+      "min": -6,
+      "max": 6,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "vibrato",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "vibratoRate",
+      "min": 3,
+      "max": 9,
+      "default": 5.5,
+      "integer": false
+    },
+    {
+      "key": "tremor",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "tune",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "tuneGlide",
+      "min": 0,
+      "max": 400,
+      "default": 40,
+      "integer": false
+    },
+    {
+      "key": "tuneKey",
+      "min": 0,
+      "max": 11,
+      "default": 0,
+      "integer": true
+    },
+    {
+      "key": "tuneScale",
+      "min": 0,
+      "max": 5,
+      "default": 0,
+      "integer": true
+    },
+    {
+      "key": "speed",
+      "min": 0.5,
+      "max": 2,
+      "default": 1,
+      "integer": false
+    },
+    {
+      "key": "pauses",
+      "min": 0.25,
+      "max": 3,
+      "default": 1,
+      "integer": false
+    },
+    {
+      "key": "vowels",
+      "min": 0.6,
+      "max": 2,
+      "default": 1,
+      "integer": false
+    },
+    {
+      "key": "emphasis",
+      "min": 0,
+      "max": 2,
+      "default": 1,
+      "integer": false
+    },
+    {
+      "key": "articulation",
+      "min": -8,
+      "max": 8,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "breath",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "whisper",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "rasp",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "growl",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "effort",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "double",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "doubleDetune",
+      "min": 0,
+      "max": 50,
+      "default": 12,
+      "integer": false
+    },
+    {
+      "key": "width",
+      "min": 0,
+      "max": 1,
+      "default": 0.7,
+      "integer": false
+    },
+    {
+      "key": "harmony",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "harmonyInterval",
+      "min": -12,
+      "max": 12,
+      "default": -12,
+      "integer": true
+    },
+    {
+      "key": "lowCut",
+      "min": 20,
+      "max": 1000,
+      "default": 20,
+      "integer": false
+    },
+    {
+      "key": "highCut",
+      "min": 1000,
+      "max": 20000,
+      "default": 20000,
+      "integer": false
+    },
+    {
+      "key": "deEss",
+      "min": 0,
+      "max": 12,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "clean",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "compress",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "drive",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "crush",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "robot",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "robotFreq",
+      "min": 20,
+      "max": 1000,
+      "default": 60,
+      "integer": false
+    },
+    {
+      "key": "reverb",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "room",
+      "min": 0,
+      "max": 1,
+      "default": 0.4,
+      "integer": false
+    },
+    {
+      "key": "echo",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "integer": false
+    },
+    {
+      "key": "echoTime",
+      "min": 50,
+      "max": 1000,
+      "default": 280,
+      "integer": false
+    },
+    {
+      "key": "echoFeedback",
+      "min": 0,
+      "max": 0.75,
+      "default": 0.35,
+      "integer": false
+    },
+    {
+      "key": "output",
+      "min": -24,
+      "max": 12,
+      "default": 0,
+      "integer": false
+    }
+  ]
+}

@@ -123,6 +123,23 @@ internal static class TestSignals
     }
 }
 
+/// <summary>Files the tests share with the web project, located from the repository root.</summary>
+internal static class RepoFiles
+{
+    public static string Find(string relativePath)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "VariaSynth.sln")))
+            {
+                return Path.Combine(dir.FullName, relativePath);
+            }
+        }
+
+        throw new FileNotFoundException($"Could not find the repository root above '{AppContext.BaseDirectory}'.");
+    }
+}
+
 /// <summary>A temporary directory deleted on dispose.</summary>
 internal sealed class TempDirectory : IDisposable
 {

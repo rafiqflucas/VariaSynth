@@ -1,0 +1,343 @@
+[
+  {
+    "id": "natural",
+    "name": "Natural",
+    "description": "Your voice exactly as recorded.",
+    "category": "Natural",
+    "scope": null,
+    "settings": {}
+  },
+  {
+    "id": "warm-narrator",
+    "name": "Warm Narrator",
+    "description": "Slightly deeper, fuller and more relaxed, with gentle compression. Great for audiobooks.",
+    "category": "Natural",
+    "scope": null,
+    "settings": { "pitch": -2, "formant": -1, "speed": 0.95, "effort": -0.2, "eq": [0, 1.5, 3, 2, 0, -0.5, 0, 1.5, 1, 0], "compress": 0.45, "reverb": 0.08, "room": 0.3 }
+  },
+  {
+    "id": "confident",
+    "name": "Confident",
+    "description": "Phrases land firmly, with stronger stress, shorter pauses and crisp diction.",
+    "category": "Natural",
+    "scope": null,
+    "settings": { "ending": -3, "emphasis": 1.25, "pauses": 0.85, "articulation": 2, "compress": 0.4, "lowCut": 70 }
+  },
+  {
+    "id": "upbeat",
+    "name": "Upbeat",
+    "description": "Brighter and livelier: more melody, lifted phrase endings and a touch more pace.",
+    "category": "Natural",
+    "scope": null,
+    "settings": { "pitch": 1, "intonation": 1.35, "ending": 2.5, "emphasis": 1.3, "speed": 1.05, "eq": [0, 0, -1, -1, 0, 0, 1, 1.5, 1, 0] }
+  },
+  {
+    "id": "calm",
+    "name": "Calm & Even",
+    "description": "Soft-spoken, level and unhurried, with longer pauses.",
+    "category": "Natural",
+    "scope": null,
+    "settings": { "intonation": 0.7, "emphasis": 0.5, "speed": 0.93, "pauses": 1.25, "effort": -0.35, "compress": 0.3 }
+  },
+
+  {
+    "id": "bright-podcast",
+    "name": "Bright Podcast",
+    "description": "Clear, present and cleaned up, so it cuts through on small speakers.",
+    "category": "Broadcast",
+    "scope": null,
+    "settings": { "formant": 0.5, "lowCut": 80, "deEss": 4, "clean": 0.6, "eq": [0, -1, -1, -1.5, 0, 0.5, 2.5, 3.5, 2.5, 1.5], "compress": 0.6 }
+  },
+  {
+    "id": "radio-host",
+    "name": "Radio Host",
+    "description": "Big low end, forward presence and heavy compression.",
+    "category": "Broadcast",
+    "scope": null,
+    "settings": { "pitch": -1, "formant": -0.5, "lowCut": 50, "deEss": 3, "clean": 0.5, "emphasis": 1.15, "eq": [0, 4, 4.5, 1, -1.5, 0, 2.5, 3.5, 1.5, 0], "drive": 0.12, "compress": 0.85, "output": -1 }
+  },
+  {
+    "id": "news-anchor",
+    "name": "News Anchor",
+    "description": "Brisk and authoritative: firm phrase endings, crisp diction and tight pauses.",
+    "category": "Broadcast",
+    "scope": null,
+    "settings": { "ending": -2.5, "pauses": 0.8, "articulation": 3, "emphasis": 1.1, "deEss": 4, "lowCut": 80, "clean": 0.5, "eq": [0, 0, 1, 0, -1, 0, 2, 2.5, 1, 0], "compress": 0.65 }
+  },
+
+  {
+    "id": "youthful",
+    "name": "Youthful",
+    "description": "Higher, lighter and a touch quicker.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": 3, "formant": 1.5, "speed": 1.05, "intonation": 1.2, "eq": [0, 0, -1, -1, 0, 0, 1, 1.5, 1, 0] }
+  },
+  {
+    "id": "lighter",
+    "name": "Lighter Voice",
+    "description": "Raises pitch and shrinks the vocal tract for a much lighter voice.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": 5, "formant": 2.5, "eq": [0, -2, -2, -1, 0, 0, 1, 1.5, 1, 0.5] }
+  },
+  {
+    "id": "heavier",
+    "name": "Heavier Voice",
+    "description": "Lowers pitch and enlarges the vocal tract for a much heavier voice.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -5, "formant": -2.5, "eq": [0, 1, 2, 1.5, 0, 0, -0.5, -1, 0, 0] }
+  },
+  {
+    "id": "storyteller",
+    "name": "Storyteller",
+    "description": "Expressive melody and stress at a slow, deliberate pace, with long pauses.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -1, "speed": 0.9, "pauses": 1.3, "intonation": 1.5, "emphasis": 1.3, "vowels": 1.1, "eq": [0, 1, 2, 1, 0, 0, 0.5, 1, 0.5, 0], "compress": 0.3, "reverb": 0.12, "room": 0.35 }
+  },
+  {
+    "id": "elder",
+    "name": "Elder",
+    "description": "Slow and a little shaky, with a rough, breathy edge.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -1, "speed": 0.88, "pauses": 1.35, "vowels": 1.15, "tremor": 0.5, "rasp": 0.3, "breath": 0.25, "effort": -0.3 }
+  },
+  {
+    "id": "nervous",
+    "name": "Nervous",
+    "description": "Quick and jittery, with rushed pauses and rising phrase endings.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": 1, "speed": 1.12, "pauses": 0.6, "intonation": 1.3, "ending": 2, "tremor": 0.45, "breath": 0.15 }
+  },
+  {
+    "id": "drawl",
+    "name": "Slow Drawl",
+    "description": "Long, lazy vowels and falling phrase endings.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "vowels": 1.5, "speed": 0.95, "pauses": 1.2, "pitch": -1, "ending": -1.5, "intonation": 0.9 }
+  },
+  {
+    "id": "fast-talker",
+    "name": "Fast Talker",
+    "description": "Rapid and clipped, with barely a pause for breath.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "speed": 1.25, "pauses": 0.4, "vowels": 0.85, "articulation": 3, "compress": 0.4 }
+  },
+  {
+    "id": "gravel",
+    "name": "Gravel",
+    "description": "Deep, rough and pressed, with a low rattle underneath.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -2, "formant": -1, "rasp": 0.7, "growl": 0.4, "effort": 0.3, "drive": 0.2, "compress": 0.4 }
+  },
+  {
+    "id": "chipmunk",
+    "name": "Chipmunk",
+    "description": "Tiny, fast and very high.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": 9, "formant": 4, "speed": 1.2, "intonation": 1.3 }
+  },
+  {
+    "id": "giant",
+    "name": "Giant",
+    "description": "Huge, slow and booming, in a large space.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -9, "formant": -4, "speed": 0.85, "eq": [2, 3, 3, 1, 0, 0, -1, -2, -3, -3], "reverb": 0.3, "room": 0.8 }
+  },
+  {
+    "id": "monster",
+    "name": "Monster",
+    "description": "Deep and growling, shadowed by a second voice an octave below.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "pitch": -6, "formant": -3, "growl": 0.6, "harmony": 0.7, "harmonyInterval": -12, "drive": 0.3, "speed": 0.9, "reverb": 0.2, "room": 0.6 }
+  },
+  {
+    "id": "robot",
+    "name": "Robot",
+    "description": "Flat, monotone delivery with a metallic ring.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "intonation": 0, "robot": 0.6, "robotFreq": 55, "formant": 0.5, "crush": 0.15, "compress": 0.5, "eq": [-6, -3, 0, 0, 2, 3, 2, 0, -2, -4] }
+  },
+  {
+    "id": "sung",
+    "name": "Sung (Auto-Tune)",
+    "description": "Snaps the pitch onto the notes of C major: the hard auto-tune effect, with a light double.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "tune": 1, "tuneGlide": 0, "tuneScale": 1, "tuneKey": 0, "intonation": 1.2, "double": 0.35, "compress": 0.5, "reverb": 0.15, "room": 0.4 }
+  },
+  {
+    "id": "one-note",
+    "name": "One-Note Chant",
+    "description": "Everything chanted on a single note with a fifth above, in a big hall.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "tune": 1, "tuneGlide": 30, "tuneScale": 5, "tuneKey": 9, "vowels": 1.2, "speed": 0.9, "harmony": 0.4, "harmonyInterval": 7, "reverb": 0.35, "room": 0.8 }
+  },
+  {
+    "id": "choir",
+    "name": "Choir of Me",
+    "description": "A crowd of you: wide doubles and a harmony a fifth above, in a hall.",
+    "category": "Character",
+    "scope": null,
+    "settings": { "double": 0.9, "doubleDetune": 18, "width": 1, "harmony": 0.45, "harmonyInterval": 7, "reverb": 0.35, "room": 0.7, "compress": 0.3 }
+  },
+
+  {
+    "id": "soft-whisper",
+    "name": "Soft Whisper",
+    "description": "Almost a full whisper: the voiced buzz gives way to air.",
+    "category": "Texture",
+    "scope": ["texture"],
+    "settings": { "whisper": 0.9, "breath": 0.2, "effort": -0.3 }
+  },
+  {
+    "id": "breathy",
+    "name": "Breathy",
+    "description": "Soft and airy, with a relaxed tone.",
+    "category": "Texture",
+    "scope": ["texture"],
+    "settings": { "breath": 0.55, "effort": -0.45 }
+  },
+  {
+    "id": "vocal-fry",
+    "name": "Vocal Fry",
+    "description": "A low, creaky rattle under the voice.",
+    "category": "Texture",
+    "scope": ["texture"],
+    "settings": { "growl": 0.5, "rasp": 0.15 }
+  },
+  {
+    "id": "hoarse",
+    "name": "Hoarse",
+    "description": "Rough, airy and strained, like a voice that has been talking all day.",
+    "category": "Texture",
+    "scope": ["texture"],
+    "settings": { "rasp": 0.75, "breath": 0.3, "effort": 0.2 }
+  },
+  {
+    "id": "pressed",
+    "name": "Projected",
+    "description": "Pressed and forward, as if speaking up to fill the room.",
+    "category": "Texture",
+    "scope": ["texture"],
+    "settings": { "effort": 0.7 }
+  },
+
+  {
+    "id": "clean-up",
+    "name": "Clean-up",
+    "description": "Tidies a recording: removes rumble, softens harsh S sounds, turns down room noise and evens out the level.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "lowCut": 80, "deEss": 5, "clean": 0.7, "compress": 0.35 }
+  },
+  {
+    "id": "telephone",
+    "name": "Telephone",
+    "description": "Narrow-band, slightly crunchy phone line.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "lowCut": 300, "highCut": 3400, "drive": 0.25, "compress": 0.6, "crush": 0.1 }
+  },
+  {
+    "id": "walkie-talkie",
+    "name": "Walkie-Talkie",
+    "description": "Thin, squashed and gritty two-way radio.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "lowCut": 420, "highCut": 2900, "crush": 0.45, "drive": 0.45, "compress": 0.8, "clean": 0.8 }
+  },
+  {
+    "id": "megaphone",
+    "name": "Megaphone",
+    "description": "Nasal, overdriven and squashed, like shouting through a megaphone.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "lowCut": 500, "highCut": 4200, "drive": 0.65, "compress": 0.8, "eq": [0, 0, 0, 0, 0, 3, 4, 0, 0, 0] }
+  },
+  {
+    "id": "old-radio",
+    "name": "Old Radio",
+    "description": "Boxy mid-range with gentle distortion, like a vintage wireless set.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "lowCut": 180, "highCut": 4800, "drive": 0.3, "compress": 0.7, "crush": 0.12, "eq": [0, 0, 0, 2, 2, 1, 0, 0, 0, 0] }
+  },
+  {
+    "id": "eight-bit",
+    "name": "8-Bit",
+    "description": "The crunchy, low-resolution sound of an old game console.",
+    "category": "Effects",
+    "scope": ["tone", "colour"],
+    "settings": { "crush": 0.85, "highCut": 7000 }
+  },
+  {
+    "id": "sci-fi",
+    "name": "Sci-Fi Villain",
+    "description": "Heavy metallic ring modulation with grit: a menacing machine.",
+    "category": "Effects",
+    "scope": ["colour"],
+    "settings": { "robot": 0.85, "robotFreq": 30, "drive": 0.3, "compress": 0.5 }
+  },
+
+  {
+    "id": "small-room",
+    "name": "Small Room",
+    "description": "A short, natural room ambience.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "reverb": 0.2, "room": 0.15 }
+  },
+  {
+    "id": "hall",
+    "name": "Hall",
+    "description": "The long, smooth reverb of a concert hall.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "reverb": 0.35, "room": 0.65 }
+  },
+  {
+    "id": "cathedral",
+    "name": "Cathedral",
+    "description": "Your voice in a vast stone hall.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "reverb": 0.55, "room": 1 }
+  },
+  {
+    "id": "slapback",
+    "name": "Slapback",
+    "description": "One quick echo right behind the voice.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "echo": 0.35, "echoTime": 110, "echoFeedback": 0.1 }
+  },
+  {
+    "id": "canyon",
+    "name": "Canyon Echo",
+    "description": "Long echoes that repeat into the distance.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "echo": 0.5, "echoTime": 450, "echoFeedback": 0.55, "reverb": 0.2, "room": 0.7 }
+  },
+  {
+    "id": "stadium",
+    "name": "Stadium",
+    "description": "Announcer echoes in a huge open arena.",
+    "category": "Space",
+    "scope": ["space"],
+    "settings": { "echo": 0.3, "echoTime": 280, "echoFeedback": 0.4, "reverb": 0.4, "room": 0.9 }
+  }
+]

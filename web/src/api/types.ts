@@ -1,18 +1,67 @@
 // Mirrors the JSON contracts of the ASP.NET Core API (camelCase).
 
+/** Every voice adjustment. All values are numbers so settings can be stored, compared and morphed uniformly. */
 export interface TuningSettings {
+  // Shape
   pitch: number;
   formant: number;
-  speed: number;
+  // Melody
   intonation: number;
+  ending: number;
   vibrato: number;
+  vibratoRate: number;
+  tremor: number;
+  tune: number;
+  tuneGlide: number;
+  tuneKey: number;
+  tuneScale: number;
+  // Delivery
+  speed: number;
+  pauses: number;
+  vowels: number;
+  emphasis: number;
+  articulation: number;
+  // Texture
   breath: number;
+  whisper: number;
+  rasp: number;
+  growl: number;
+  effort: number;
+  // Layers
+  double: number;
+  doubleDetune: number;
+  width: number;
+  harmony: number;
+  harmonyInterval: number;
+  // Tone
   eq: number[];
-  drive: number;
+  lowCut: number;
+  highCut: number;
+  deEss: number;
+  // Colour & dynamics
+  clean: number;
   compress: number;
+  drive: number;
+  crush: number;
+  robot: number;
+  robotFreq: number;
+  // Space
   reverb: number;
   room: number;
+  echo: number;
+  echoTime: number;
+  echoFeedback: number;
+  // Output
   output: number;
+}
+
+/** Suggested settings that move one voice toward another (from POST /api/voices/{id}/match). */
+export interface VoiceMatchSuggestion {
+  targetVoiceId: string;
+  targetName: string;
+  pitch: number;
+  speed: number;
+  eq: number[];
 }
 
 export type CheckStatus = 'good' | 'warning' | 'problem';
@@ -108,6 +157,8 @@ export interface TuningPreset {
   description: string;
   category: string;
   isFactory: boolean;
+  /** Sections this preset sets; the rest of the voice is left alone. Null or empty = the whole voice. */
+  scope: string[] | null;
   settings: TuningSettings;
 }
 

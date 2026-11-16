@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { TuningSettings } from '../api/types';
 import { audioEngine } from '../audio/engine';
-import { DEFAULT_SETTINGS, formatTime, sanitizeSettings, settingsEqual } from '../audio/settings';
+import { DEFAULT_SETTINGS, formatTime, maskSettings, sanitizeSettings, settingsEqual, type ModuleId } from '../audio/settings';
 import { Avatar, EmptyState } from '../components/common';
 import { CheckIcon, InfoIcon, SlidersIcon, SpeakIcon, Spinner } from '../components/Icons';
 import { toast } from '../components/Toaster';
@@ -27,6 +27,9 @@ export function VoiceView({ voiceId, tab, onChanged }: VoiceViewProps) {
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const pending = useRef<TuningSettings | null>(null);
   const active: Tab = tab === 'speak' || tab === 'details' ? tab : 'tune';
+  // Sections switched off for auditioning. Not saved: it is a listening aid, not part of the voice.
+  const [off, setOff] = useState<ReadonlySet<ModuleId>>(() => new Set());
+  const heard = useMemo(() => maskSettings(history.value, off), [history.value, off]);
 
   // Load the saved tuning once per voice.
   const { reset } = history;
@@ -40,7 +43,7 @@ export function VoiceView({ voiceId, tab, onChanged }: VoiceViewProps) {
   // Autosave tuning changes shortly after the user stops adjusting.
   useEffect(() => {
     if (!ready || !voiceData) return;
-    if (settingsEqual(history.value, voiceData.settings)) {
+    if (settingsEqual(history.value, sanitizeSettings(voiceData.settings))) {
       pending.current = null;
       setSaveState('saved');
       return;
@@ -134,8 +137,8 @@ export function VoiceView({ voiceId, tab, onChanged }: VoiceViewProps) {
         ))}
       </nav>
 
-      {active === 'tune' && <Studio voice={profile} history={history} />}
-      {active === 'speak' && <Speak voice={profile} settings={history.value} />}
+      {active === 'tune' && <Studio voice={profile} history={history} off={off} onOffChange={setOff} heard={heard} />}
+      {active === 'speak' && <Speak voice={profile} settings={heard} />}
       {active === 'details' && <Details voice={profile} settings={history.value} onRename={rename} onDeleted={onChanged} />}
     </div>
   );

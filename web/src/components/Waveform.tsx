@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useElementSize } from '../hooks/hooks';
 
 interface WaveformProps {
@@ -6,7 +6,14 @@ interface WaveformProps {
   duration: number;
   /** Playhead position in seconds. */
   position?: number;
+  /** Click to move the playhead. */
   onSeek?: (seconds: number) => void;
+  /** Highlighted range in seconds (the looped phrase). */
+  region?: { start: number; end: number } | null;
+  /** Drag across the waveform to select a range. */
+  onRegion?: (start: number, end: number) => void;
+  /** Phrases in seconds: their gaps are marked, and double-clicking one selects it. */
+  phrases?: { start: number; end: number }[];
   height?: number;
   /** Optional pitch contour (Hz, 0 = unvoiced) drawn over the waveform. */
   contour?: { hopSeconds: number; f0: number[] } | null;
@@ -33,15 +40,18 @@ function peaks(samples: Float32Array, buckets: number): Float32Array {
 }
 
 const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const DRAG_THRESHOLD = 5;
 
-/** Waveform with a playhead. Click or drag to seek. */
-export function Waveform({ samples, duration, position = 0, onSeek, height = 96, contour, pitchScale = 1 }: WaveformProps) {
+/** Waveform with a playhead. Click to seek; drag to select a range; double-click to select a phrase. */
+export function Waveform({ samples, duration, position = 0, onSeek, region, onRegion, phrases, height = 96, contour, pitchScale = 1 }: WaveformProps) {
   const [wrapRef, size] = useElementSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const seeking = useRef(false);
+  const press = useRef<{ x: number; selecting: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ start: number; end: number } | null>(null);
   const width = Math.max(100, Math.floor(size.width));
   const bars = Math.floor(width / 3);
   const data = useMemo(() => (samples && bars > 0 ? peaks(samples, bars) : null), [samples, bars]);
+  const shown = draft ?? (region && region.end > region.start ? region : null);
 
   // Normalise so quiet recordings still read well.
   const gain = useMemo(() => {
@@ -64,8 +74,30 @@ export function Waveform({ samples, duration, position = 0, onSeek, height = 96,
     const mid = height / 2;
     const played = duration > 0 ? position / duration : 0;
     const accent = css('--accent', '#8b6cff');
+    const accent2 = css('--accent-2', '#22d3ee');
+
+    if (shown && duration > 0) {
+      const x0 = (shown.start / duration) * width;
+      const x1 = (shown.end / duration) * width;
+      g.fillStyle = 'rgba(34, 211, 238, 0.12)';
+      g.fillRect(x0, 0, x1 - x0, height);
+      g.fillStyle = accent2;
+      g.fillRect(Math.round(x0), 0, 1.5, height);
+      g.fillRect(Math.round(x1) - 1.5, 0, 1.5, height);
+    }
+
     g.fillStyle = 'rgba(255,255,255,0.06)';
     g.fillRect(0, mid, width, 1);
+
+    // Pauses between phrases: a faint band along the bottom edge.
+    if (phrases && phrases.length > 1 && duration > 0) {
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      for (let i = 1; i < phrases.length; i++) {
+        const x0 = (phrases[i - 1].end / duration) * width;
+        const x1 = (phrases[i].start / duration) * width;
+        g.fillRect(x0, height - 3, Math.max(1, x1 - x0), 3);
+      }
+    }
 
     if (data) {
       for (let b = 0; b < bars; b++) {
@@ -82,7 +114,7 @@ export function Waveform({ samples, duration, position = 0, onSeek, height = 96,
       if (voiced.length > 0) {
         const lo = Math.min(...voiced) * 0.9;
         const hi = Math.max(...voiced) * 1.1;
-        g.strokeStyle = css('--accent-2', '#22d3ee');
+        g.strokeStyle = accent2;
         g.lineWidth = 1.5;
         g.beginPath();
         let pen = false;
@@ -106,27 +138,58 @@ export function Waveform({ samples, duration, position = 0, onSeek, height = 96,
       g.fillStyle = '#fff';
       g.fillRect(x - 0.5, 0, 1.5, height);
     }
-  }, [data, gain, bars, width, height, size.width, position, duration, contour, pitchScale]);
+  }, [data, gain, bars, width, height, size.width, position, duration, contour, pitchScale, shown, phrases]);
 
-  const seekTo = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!onSeek || duration <= 0) return;
+  const interactive = (!!onSeek || !!onRegion) && duration > 0;
+  const timeAt = (e: PointerEvent<HTMLCanvasElement>, x = e.clientX) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    onSeek(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration);
+    return Math.max(0, Math.min(1, (x - rect.left) / rect.width)) * duration;
   };
 
   return (
-    <div ref={wrapRef} className={`waveform${onSeek ? ' is-seekable' : ''}`}>
+    <div ref={wrapRef} className={`waveform${interactive ? ' is-seekable' : ''}`}>
       <canvas
         ref={canvasRef}
         style={{ width: '100%', height }}
         onPointerDown={(e) => {
-          if (!onSeek) return;
+          if (!interactive || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          seeking.current = true;
-          seekTo(e);
+          press.current = { x: e.clientX, selecting: false };
         }}
-        onPointerMove={(e) => seeking.current && seekTo(e)}
-        onPointerUp={() => (seeking.current = false)}
+        onPointerMove={(e) => {
+          const p = press.current;
+          if (!p) return;
+          if (!p.selecting && onRegion && Math.abs(e.clientX - p.x) > DRAG_THRESHOLD) p.selecting = true;
+          if (p.selecting) {
+            const a = timeAt(e, p.x);
+            const b = timeAt(e);
+            setDraft({ start: Math.min(a, b), end: Math.max(a, b) });
+          }
+        }}
+        onPointerUp={(e) => {
+          const p = press.current;
+          press.current = null;
+          if (!p) return;
+          if (p.selecting && onRegion) {
+            const a = timeAt(e, p.x);
+            const b = timeAt(e);
+            onRegion(Math.min(a, b), Math.max(a, b));
+          } else {
+            onSeek?.(timeAt(e));
+          }
+          setDraft(null);
+        }}
+        onPointerCancel={() => {
+          press.current = null;
+          setDraft(null);
+        }}
+        onDoubleClick={(e) => {
+          if (!onRegion || !phrases) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const t = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration;
+          const phrase = phrases.find((p) => t >= p.start && t <= p.end) ?? phrases.find((p) => p.start > t);
+          if (phrase) onRegion(phrase.start, phrase.end);
+        }}
         aria-label="Waveform"
         role="img"
       />

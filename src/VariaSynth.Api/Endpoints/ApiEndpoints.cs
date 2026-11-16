@@ -99,6 +99,10 @@ public static class ApiEndpoints
         });
 
         voices.MapGet("/{id}/analysis", (string id, VoiceLibrary library, CancellationToken ct) => library.GetAnalysisAsync(id, ct));
+
+        // Borrow from another voice: pitch, speed and EQ that move this voice toward { targetVoiceId }.
+        voices.MapPost("/{id}/match", (string id, MatchVoiceCommand body, VoiceLibrary library, CancellationToken ct) =>
+            library.MatchAsync(id, body, ct));
     }
 
     private static void MapSpeech(RouteGroupBuilder api)

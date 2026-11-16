@@ -14,6 +14,8 @@
  * parameters can change continuously while playing. Pure TypeScript: used by the AudioWorklet and tests.
  */
 
+import { NEUTRAL_POST, type PostParams } from './post';
+
 export interface ShifterSource {
   samples: Float32Array;
   sampleRate: number;
@@ -27,7 +29,7 @@ export interface ShifterSource {
   f0Ref: number;
 }
 
-export interface ShifterParams {
+export interface ShifterParams extends PostParams {
   /** Pitch ratio (2 = one octave up). */
   pitch: number;
   /** Formant ratio (>1 = smaller, brighter vocal tract). */
@@ -37,9 +39,50 @@ export interface ShifterParams {
   /** 0 = monotone, 1 = natural, 2 = exaggerated. */
   intonation: number;
   vibratoCents: number;
+  /** Vibrato rate in Hz. */
   vibratoRate: number;
   /** 0..1 breathy noise. */
   breath: number;
+  /** 0..1 irregular slow modulation of pitch and loudness. */
+  tremor: number;
+  /** 0..1 strength of pitch quantisation to `tuneKey` / `tuneScale`. */
+  tune: number;
+  /** Time constant (ms) with which the tuning correction follows note changes; 0 = instant. */
+  tuneGlideMs: number;
+  /** Pitch class of the scale's tonic, 0 = C .. 11 = B. */
+  tuneKey: number;
+  /** Index into TUNE_SCALES. */
+  tuneScale: number;
+  /** Length multiplier for detected pauses (1 = as recorded). */
+  pauses: number;
+  /** Length multiplier for voiced speech (vowels) only; consonants and pauses keep their length. */
+  vowels: number;
+  /** Scales the loudness contour around its typical level: 0 = evened out, 1 = natural, 2 = exaggerated. */
+  emphasis: number;
+  /** Pitch bend in semitones reached at the end of each phrase (positive = rising). */
+  endingSemitones: number;
+  /** Gain in dB applied to consonant (unvoiced, non-pause) grains. */
+  articulationDb: number;
+  /** -1..1 spectral tilt of voiced grains only: negative = soft/dark, positive = pressed/bright. */
+  effort: number;
+  /** 0..1 crossfade from the voiced signal to a noise-excited (whispered) version. */
+  whisper: number;
+  /** 0..1 jitter and shimmer on voiced grains. */
+  rasp: number;
+  /** 0..1 subharmonic (every other pulse weakened and delayed). */
+  growl: number;
+  /** 0..1 level of the two doubling voices. */
+  double: number;
+  /** Detune of the doubling voices in cents (one up, one down). */
+  doubleDetuneCents: number;
+  /** 0..1 stereo spread of the doubling voices. */
+  width: number;
+  /** 0..1 level of the harmony voice. */
+  harmony: number;
+  /** Interval of the harmony voice in semitones. */
+  harmonyInterval: number;
+  /** 0..1: how far quiet gaps (room noise between words) are turned down, up to about 24 dB. */
+  clean: number;
 }
 
 export const NEUTRAL_PARAMS: ShifterParams = {
@@ -50,7 +93,41 @@ export const NEUTRAL_PARAMS: ShifterParams = {
   vibratoCents: 0,
   vibratoRate: 5.5,
   breath: 0,
+  tremor: 0,
+  tune: 0,
+  tuneGlideMs: 40,
+  tuneKey: 0,
+  tuneScale: 0,
+  pauses: 1,
+  vowels: 1,
+  emphasis: 1,
+  endingSemitones: 0,
+  articulationDb: 0,
+  effort: 0,
+  whisper: 0,
+  rasp: 0,
+  growl: 0,
+  double: 0,
+  doubleDetuneCents: 12,
+  width: 0.7,
+  harmony: 0,
+  harmonyInterval: -12,
+  clean: 0,
+  ...NEUTRAL_POST,
 };
+
+/**
+ * Scales for auto-tune, as pitch classes relative to the key. Saved voices store the index, so this
+ * list is append-only: never reorder or remove entries.
+ */
+export const TUNE_SCALES: { name: string; notes: number[] }[] = [
+  { name: 'Chromatic', notes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { name: 'Major', notes: [0, 2, 4, 5, 7, 9, 11] },
+  { name: 'Minor', notes: [0, 2, 3, 5, 7, 8, 10] },
+  { name: 'Pentatonic', notes: [0, 2, 4, 7, 9] },
+  { name: 'Blues', notes: [0, 3, 5, 6, 7, 10] },
+  { name: 'One note', notes: [0] },
+];
 
 export const MAX_HALF_GRAIN = 4096;
 const RING_SIZE = 1 << 15;
@@ -63,6 +140,9 @@ export class PsolaEngine {
   ended = false;
   loop = false;
   bypass = false;
+  /** Loop region in source samples; used when `loop` is on and loopEnd > loopStart. */
+  loopStart = 0;
+  loopEnd = 0;
 
   private readonly src: ShifterSource;
   private readonly ring = new Float32Array(RING_SIZE);
@@ -132,8 +212,19 @@ export class PsolaEngine {
     this.seek(pos);
   }
 
-  /** Fills `out` with the next block of audio. */
-  render(out: Float32Array): void {
+  /** Loops between two source positions (samples) while `loop` is on. `end` <= `start` means the whole clip. */
+  setLoopRegion(start: number, end: number): void {
+    this.loopStart = clamp(finite(start, 0), 0, this.length);
+    this.loopEnd = clamp(finite(end, 0), 0, this.length);
+  }
+
+  /** Fills the next block of audio. With `right`, renders stereo; otherwise a mono mix into `left`. */
+  render(left: Float32Array, right?: Float32Array): void {
+    this.renderMono(left);
+    right?.set(left);
+  }
+
+  private renderMono(out: Float32Array): void {
     const n = out.length;
     if (!this.playing) {
       out.fill(0);
@@ -287,6 +378,19 @@ function lowerBound(arr: Int32Array, value: number): number {
     else hi = mid;
   }
   return lo;
+}
+
+/**
+ * Number of output samples an un-looped render of `source` produces with these parameters:
+ * the whole clip, or just `range` (source sample positions).
+ */
+export function estimateOutputSamples(
+  source: ShifterSource,
+  params: Pick<ShifterParams, 'speed' | 'pauses' | 'vowels'>,
+  range?: { start: number; end: number },
+): number {
+  const span = range ? Math.max(0, Math.min(source.samples.length, range.end) - Math.max(0, range.start)) : source.samples.length;
+  return Math.ceil(span / params.speed);
 }
 
 /** Evenly spaced unvoiced marks, for sources that arrived without analysis. */

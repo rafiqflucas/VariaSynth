@@ -10,6 +10,8 @@ public sealed record CreateVoiceCommand(string Name, string ScriptId, bool Conse
 
 public sealed record UpdateVoiceCommand(string? Name, TuningSettings? Settings);
 
+public sealed record MatchVoiceCommand(string? TargetVoiceId);
+
 /// <summary>Application logic for creating, tuning and removing custom voices.</summary>
 public sealed class VoiceLibrary(VoiceStore store, ScriptLibrary scripts, ILogger<VoiceLibrary>? logger = null)
 {
@@ -77,6 +79,24 @@ public sealed class VoiceLibrary(VoiceStore store, ScriptLibrary scripts, ILogge
             p => p with { Name = name ?? p.Name, Settings = settings ?? p.Settings },
             ct);
         return updated ?? throw new NotFoundException("Voice not found.");
+    }
+
+    /// <summary>Suggests settings that move a voice toward another voice in the library.</summary>
+    public async Task<VoiceMatchSuggestion> MatchAsync(string id, MatchVoiceCommand command, CancellationToken ct = default)
+    {
+        var voice = await GetAsync(id, ct);
+        if (string.IsNullOrWhiteSpace(command.TargetVoiceId))
+        {
+            throw new VariaSynthException("Choose the voice to borrow from.");
+        }
+
+        if (command.TargetVoiceId == voice.Id)
+        {
+            throw new VariaSynthException("A voice cannot borrow from itself. Choose a different voice.");
+        }
+
+        var target = await store.GetAsync(command.TargetVoiceId, ct) ?? throw new NotFoundException("The voice to borrow from was not found.");
+        return VoiceMatcher.Suggest(voice, target);
     }
 
     public async Task<VoiceProfile> DeleteAsync(string id, CancellationToken ct = default)

@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Read by FactoryPresets, and by the web tests straight from this path. -->
+    <EmbeddedResource Include="Voices\factory-presets.json" LogicalName="VariaSynth.Core.Voices.factory-presets.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="VariaSynth.Tests" />
   </ItemGroup>
 

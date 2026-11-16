@@ -109,33 +109,8 @@ public sealed class SpeechService(
     /// Offsets that move a generic voice toward the custom one: the median-pitch difference, plus a softened
     /// difference of long-term band levels (tilt removed) so the EQ nudges the timbre rather than the loudness.
     /// </summary>
-    public static VoiceMatch ComputeMatch(VoiceSummary target, VoiceSummary clip)
-    {
-        double pitch = target.Pitch.MedianHz > 0 && clip.Pitch.MedianHz > 0
-            ? Math.Clamp(12 * Math.Log2(target.Pitch.MedianHz / clip.Pitch.MedianHz), -12, 12)
-            : 0;
-
-        var eq = new double[EqBands.Count];
-        if (target.BandLevelsDb.Length == EqBands.Count && clip.BandLevelsDb.Length == EqBands.Count)
-        {
-            double nyquist = Math.Min(target.SampleRate, clip.SampleRate) / 2.0;
-            var usable = Enumerable.Range(0, EqBands.Count)
-                .Where(i => EqBands.Frequencies[i] >= 60 && EqBands.Frequencies[i] * 1.41 < nyquist)
-                .Where(i => target.BandLevelsDb[i] > -70 && clip.BandLevelsDb[i] > -70)
-                .ToArray();
-            if (usable.Length > 0)
-            {
-                double mean = usable.Average(i => target.BandLevelsDb[i] - clip.BandLevelsDb[i]);
-                foreach (int i in usable)
-                {
-                    double diff = (target.BandLevelsDb[i] - clip.BandLevelsDb[i] - mean) * 0.6;
-                    eq[i] = Math.Round(Math.Clamp(diff, -9, 9) * 2, MidpointRounding.AwayFromZero) / 2;
-                }
-            }
-        }
-
-        return new VoiceMatch(Math.Round(pitch, 2), eq);
-    }
+    public static VoiceMatch ComputeMatch(VoiceSummary target, VoiceSummary clip) =>
+        new(Math.Round(VoiceMatcher.PitchSemitones(target, clip), 2), VoiceMatcher.Eq(target, clip, limitDb: 9));
 
     private async Task<ISpeechEngine> ResolveEngineAsync(string? engineId, CancellationToken ct)
     {

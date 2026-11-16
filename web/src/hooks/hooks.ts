@@ -153,14 +153,54 @@ export function useElementSize<T extends HTMLElement>(): [RefObject<T>, { width:
   return [ref, size];
 }
 
-/** Calls `handler` on non-passive wheel events so it can preventDefault (React's onWheel is passive). */
+/**
+ * Which control the scroll wheel currently belongs to.
+ *
+ * On a long page, a wheel that scrolls the page must not change whatever fader happens to slide under
+ * the pointer. So a control only takes the wheel once the person has actually moved the pointer over it
+ * (or focused it) since the page last scrolled. Browsers send synthetic pointer events when content
+ * moves under a still pointer; those are recognised by their unchanged screen position and ignored.
+ */
+let armed: Element | null = null;
+let lastScreenX = NaN;
+let lastScreenY = NaN;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'scroll',
+    () => {
+      armed = null;
+    },
+    { capture: true, passive: true },
+  );
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.screenX === lastScreenX && e.screenY === lastScreenY) return;
+      lastScreenX = e.screenX;
+      lastScreenY = e.screenY;
+      const target = e.target instanceof Element ? e.target.closest('[data-wheel]') : null;
+      armed = target;
+    },
+    { capture: true, passive: true },
+  );
+}
+
+/**
+ * Calls `handler` for wheel events the element should consume (see `armed` above); the handler may
+ * preventDefault. Wheel events over an un-armed element are left alone, so the page scrolls.
+ */
 export function useWheel<T extends HTMLElement | SVGElement>(ref: RefObject<T>, handler: (e: WheelEvent) => void): void {
   const latest = useRef(handler);
   latest.current = handler;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const listener = (e: Event) => latest.current(e as WheelEvent);
+    el.setAttribute('data-wheel', '');
+    const listener = (e: Event) => {
+      if (armed !== el && document.activeElement !== el) return;
+      latest.current(e as WheelEvent);
+    };
     el.addEventListener('wheel', listener, { passive: false });
     return () => el.removeEventListener('wheel', listener);
   }, [ref]);

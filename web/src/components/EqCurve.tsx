@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { EQ_FREQUENCIES, EQ_RANGE, eqResponseDb } from '../audio/settings';
+import { EQ_FREQUENCIES, EQ_RANGE, HIGH_CUT_OFF, LOW_CUT_OFF, eqResponseDb } from '../audio/settings';
 import { useElementSize, useWheelSteps } from '../hooks/hooks';
 
 interface EqCurveProps {
   gains: number[];
   onChange: (gains: number[]) => void;
+  /** Low and high cut frequencies, drawn into the curve. */
+  lowCut?: number;
+  highCut?: number;
+  /** Makes the cut handles at the bottom of the plot draggable. */
+  onCutsChange?: (lowCut: number, highCut: number) => void;
   /** The voice's long-term spectrum (dB relative to its peak), drawn behind the curve. */
   spectrum?: { frequenciesHz: number[]; levelsDb: number[] };
   analyser?: AnalyserNode | null;
@@ -25,17 +30,27 @@ const curveFreqs = Float32Array.from({ length: CURVE_POINTS }, (_, i) => Math.po
 const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 const fmtHz = (f: number) => (f >= 1000 ? `${f / 1000}k` : `${f}`);
 
+type Cut = 'low' | 'high';
+const CUT_GRIP_HEIGHT = 24;
+const LOW_CUT_MAX = 1000;
+const HIGH_CUT_MIN = 1000;
+
 /**
- * Frequency-response view of the graphic EQ. Drag across it to draw a curve (each band follows the
- * pointer as it passes), scroll over a band to nudge it, double-click a band to flatten it.
+ * Frequency-response view of the tone section. Drag across it to draw a curve (each band follows the
+ * pointer as it passes), scroll over a band to nudge it, double-click a band to flatten it. The two
+ * grips on the bottom edge are the low and high cut: drag them sideways (or scroll over them).
  */
-export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate = 48000, height = 220 }: EqCurveProps) {
+export function EqCurve({ gains, onChange, lowCut = LOW_CUT_OFF, highCut = HIGH_CUT_OFF, onCutsChange, spectrum, analyser, live, sampleRate = 48000, height = 220 }: EqCurveProps) {
   const [wrapRef, size] = useElementSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const drawState = useRef({ gains, spectrum, analyser, hover, sampleRate });
-  drawState.current = { gains, spectrum, analyser, hover, sampleRate };
-  const drag = useRef<{ lastX: number; lastY: number } | null>(null);
+  const [hoverCut, setHoverCut] = useState<Cut | null>(null);
+  const cutsEditable = !!onCutsChange;
+  const drawState = useRef({ gains, spectrum, analyser, hover, hoverCut, sampleRate, lowCut, highCut, cutsEditable });
+  drawState.current = { gains, spectrum, analyser, hover, hoverCut, sampleRate, lowCut, highCut, cutsEditable };
+  const drag = useRef<{ lastX: number; lastY: number; cut: Cut | null } | null>(null);
+  const latestCuts = useRef({ lowCut, highCut });
+  latestCuts.current = { lowCut, highCut };
   const latestGains = useRef(gains);
   latestGains.current = gains;
   const fftBuffer = useRef<Float32Array | null>(null);
@@ -67,7 +82,8 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
     const g = canvas.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, width, height);
-    const { gains: gs, spectrum: sp, analyser: an, hover: hv, sampleRate: sr } = drawState.current;
+    const { gains: gs, spectrum: sp, analyser: an, hover: hv, hoverCut: hvCut, sampleRate: sr, lowCut: lc, highCut: hc, cutsEditable: editable } = drawState.current;
+    const cuts = { lowCut: lc, highCut: hc };
     const accent = css('--accent', '#8b6cff');
     const accent2 = css('--accent-2', '#22d3ee');
     const grid = css('--grid', 'rgba(255,255,255,0.06)');
@@ -98,12 +114,12 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
       g.fillText(`${db > 0 ? '+' : ''}${db}`, PAD.left - 6, y + 3);
     }
 
-    const response = eqResponseDb(gs, curveFreqs, sr);
+    const response = eqResponseDb(gs, curveFreqs, sr, cuts);
     const levelY = (db: number) => PAD.top + plotH * (1 - Math.min(1, Math.max(0, (db + 60) / 60)) * 0.82);
 
     // Voice spectrum: original (faint) and as shaped by the EQ.
     if (sp && sp.frequenciesHz.length > 1) {
-      const shaped = eqResponseDb(gs, sp.frequenciesHz, sr);
+      const shaped = eqResponseDb(gs, sp.frequenciesHz, sr, cuts);
       const path = (withEq: boolean) => {
         g.beginPath();
         g.moveTo(fx(sp.frequenciesHz[0]), PAD.top + plotH);
@@ -167,11 +183,48 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
     g.stroke();
     g.shadowBlur = 0;
 
+    // Cut grips on the bottom edge, with a guide line up to the curve while a cut is in use.
+    if (editable) {
+      const bottom = PAD.top + plotH;
+      for (const cut of ['low', 'high'] as const) {
+        const f = cut === 'low' ? lc : hc;
+        const inUse = cut === 'low' ? lc > LOW_CUT_OFF : hc < HIGH_CUT_OFF;
+        const x = fx(Math.min(F_MAX, Math.max(F_MIN, f)));
+        const active = hvCut === cut;
+        if (inUse) {
+          g.strokeStyle = hexToRgba(accent2, 0.45);
+          g.setLineDash([3, 4]);
+          g.beginPath();
+          g.moveTo(x, PAD.top);
+          g.lineTo(x, bottom - CUT_GRIP_HEIGHT);
+          g.stroke();
+          g.setLineDash([]);
+        }
+        g.fillStyle = active || inUse ? accent2 : 'rgba(34,211,238,0.35)';
+        g.beginPath();
+        g.roundRect(cut === 'low' ? x : x - 8, bottom - CUT_GRIP_HEIGHT, 8, CUT_GRIP_HEIGHT, 3);
+        g.fill();
+        if (active) {
+          const label = `${cut === 'low' ? 'Low' : 'High'} cut ${inUse ? `${f >= 1000 ? `${Number((f / 1000).toFixed(2))} kHz` : `${Math.round(f)} Hz`}` : 'off'}`;
+          g.font = '11px ui-sans-serif, system-ui, sans-serif';
+          const w = g.measureText(label).width + 12;
+          const lx = Math.min(Math.max(x - w / 2, PAD.left), PAD.left + plotW - w);
+          g.fillStyle = 'rgba(10,12,18,0.92)';
+          g.beginPath();
+          g.roundRect(lx, bottom - CUT_GRIP_HEIGHT - 26, w, 20, 5);
+          g.fill();
+          g.fillStyle = '#fff';
+          g.textAlign = 'left';
+          g.fillText(label, lx + 6, bottom - CUT_GRIP_HEIGHT - 12);
+        }
+      }
+    }
+
     // Band handles
     EQ_FREQUENCIES.forEach((f, i) => {
       const x = fx(f);
       const y = fy(gs[i] ?? 0);
-      const active = hv === i;
+      const active = hv === i && hvCut === null;
       g.beginPath();
       g.arc(x, y, active ? 7 : 5, 0, Math.PI * 2);
       g.fillStyle = active ? accent : '#11131a';
@@ -198,7 +251,7 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
 
   useEffect(() => {
     draw();
-  }, [draw, gains, spectrum, hover]);
+  }, [draw, gains, spectrum, hover, hoverCut, lowCut, highCut, cutsEditable]);
 
   useEffect(() => {
     if (!live || !analyser) {
@@ -232,12 +285,40 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  /** Which cut grip, if any, is under this point. */
+  const cutAt = (x: number, y: number): Cut | null => {
+    if (!onCutsChange || y < PAD.top + plotH - CUT_GRIP_HEIGHT - 4 || y > PAD.top + plotH + 6) return null;
+    const { lowCut: lc, highCut: hc } = latestCuts.current;
+    const dLow = Math.abs(x - (fx(lc) + 4));
+    const dHigh = Math.abs(x - (fx(hc) - 4));
+    if (Math.min(dLow, dHigh) > 12) return null;
+    return dLow <= dHigh ? 'low' : 'high';
+  };
+
+  const setCut = (cut: Cut, frequency: number) => {
+    if (!onCutsChange) return;
+    const { lowCut: lc, highCut: hc } = latestCuts.current;
+    if (cut === 'low') {
+      // Snap to "off" near the left edge.
+      const f = frequency < LOW_CUT_OFF * 1.12 ? LOW_CUT_OFF : Math.round(Math.min(LOW_CUT_MAX, frequency));
+      if (f !== lc) onCutsChange(f, hc);
+    } else {
+      const f = frequency > HIGH_CUT_OFF * 0.94 ? HIGH_CUT_OFF : Math.round(Math.max(HIGH_CUT_MIN, frequency) / 10) * 10;
+      if (f !== hc) onCutsChange(lc, f);
+    }
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const { x, y } = local(e);
-    drag.current = { lastX: x, lastY: y };
+    const cut = cutAt(x, y);
+    drag.current = { lastX: x, lastY: y, cut };
+    if (cut) {
+      setHoverCut(cut);
+      return;
+    }
     const band = nearestBand(x);
     setHover(band);
     setBands(new Map([[band, yToDb(y)]]));
@@ -248,6 +329,11 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
     const band = nearestBand(x);
     if (!drag.current) {
       setHover(band);
+      setHoverCut(cutAt(x, y));
+      return;
+    }
+    if (drag.current.cut) {
+      setCut(drag.current.cut, xToF(Math.min(PAD.left + plotW, Math.max(PAD.left, x))));
       return;
     }
     // Every band crossed since the last event gets the interpolated height, so fast sweeps draw a smooth curve.
@@ -261,7 +347,7 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
         updates.set(i, yToDb(lastY + (y - lastY) * t));
       }
     });
-    drag.current = { lastX: x, lastY: y };
+    drag.current = { lastX: x, lastY: y, cut: null };
     setHover(band);
     setBands(updates);
   };
@@ -271,7 +357,15 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
   };
 
   useWheelSteps(canvasRef, (steps, e) => {
-    const band = nearestBand(local(e).x);
+    const { x, y } = local(e);
+    const cut = cutAt(x, y);
+    if (cut) {
+      // One notch is a twelfth of an octave (a semitone), Shift a quarter of that.
+      const f = cut === 'low' ? latestCuts.current.lowCut : latestCuts.current.highCut;
+      setCut(cut, f * Math.pow(2, (steps * (e.shiftKey ? 0.25 : 1)) / 12));
+      return;
+    }
+    const band = nearestBand(x);
     setHover(band);
     setBands(new Map([[band, (latestGains.current[band] ?? 0) + steps * (e.shiftKey ? 0.5 : 1)]]));
   });
@@ -280,15 +374,24 @@ export function EqCurve({ gains, onChange, spectrum, analyser, live, sampleRate 
     <div ref={wrapRef} className="eq-curve">
       <canvas
         ref={canvasRef}
-        style={{ width: '100%', height }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onPointerLeave={() => !drag.current && setHover(null)}
-        onDoubleClick={(e) => setBands(new Map([[nearestBand(local(e).x), 0]]))}
+        onPointerLeave={() => {
+          if (drag.current) return;
+          setHover(null);
+          setHoverCut(null);
+        }}
+        onDoubleClick={(e) => {
+          const { x, y } = local(e);
+          const cut = cutAt(x, y);
+          if (cut) setCut(cut, cut === 'low' ? LOW_CUT_OFF : HIGH_CUT_OFF);
+          else setBands(new Map([[nearestBand(x), 0]]));
+        }}
+        style={{ width: '100%', height, cursor: hoverCut ? 'ew-resize' : undefined }}
         role="img"
-        aria-label="Equaliser curve. Drag to draw, scroll to adjust a band."
+        aria-label="Equaliser curve. Drag to draw, scroll to adjust a band. The grips on the bottom edge are the low and high cut."
       />
     </div>
   );
