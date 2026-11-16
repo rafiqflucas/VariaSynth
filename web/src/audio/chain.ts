@@ -37,15 +37,15 @@ export interface EffectsChain {
 const LIMITER_THRESHOLD = -1.5;
 const LIMITER_RATIO = 20;
 const COMPRESSOR_KNEE = 12;
-/** Extra level per unit of `compress`, in dB: compression should sound a little punchier, not just flatter. */
-const COMPRESSOR_PUNCH_DB = 2;
 /**
- * The input level (dBFS) at which the compressor's static curve loses as much as speech at -18 dBFS
- * RMS really loses on average. The detector follows peaks, so it is well above the RMS level; it
- * comes down as the threshold drops and more than just the peaks is compressed. A straight-line fit
- * (within 0.2 dB) to two recorded voices measured through the node in Chromium.
+ * The input level (dBFS) at which the compressor's static curve loses as much as a voice in this app
+ * really loses on average. The detector follows peaks, so it is well above the average level; it
+ * comes down as the threshold drops and more than just the peaks is compressed. Recordings arrive
+ * normalised by the server (loud frames at -18 dBFS, speech averaging about -22), and the line is
+ * fitted so that two such voices come out within 1 dB of their own loudness at every setting,
+ * measured through the node in Chromium.
  */
-const speechDetectorDb = (compress: number) => -5 - 4.6 * compress;
+const speechDetectorDb = (compress: number) => -8 - 4.6 * compress;
 /** RMS of typical speech as a linear amplitude (-18 dBFS); drive keeps this level constant. */
 const SPEECH_RMS = 0.126;
 
@@ -511,15 +511,15 @@ const compressorRatio = (compress: number) => 1 + 7 * compress;
 const gainToDb = (gain: number) => 20 * Math.log10(gain);
 
 /**
- * The gain to put after the compressor so speech comes out as loud as it went in, plus the punch.
- * It cancels the node's own makeup gain and restores what the compressor takes off speech.
+ * The gain to put after the compressor so speech comes out as loud as it went in. It cancels the
+ * node's own makeup gain and restores what the compressor takes off speech.
  */
 function compressorMakeupDb(compress: number): number {
   const curve = compressorCurve(compressorThreshold(compress), COMPRESSOR_KNEE, compressorRatio(compress));
   const builtIn = -0.6 * gainToDb(curve(1));
   const level = dbToGain(speechDetectorDb(compress));
   const reduction = gainToDb(level / curve(level));
-  return reduction - builtIn + COMPRESSOR_PUNCH_DB * compress;
+  return reduction - builtIn;
 }
 
 /**

@@ -152,7 +152,7 @@ export const PARAMS: Record<ScalarKey, ParamSpec> = {
   // Tone
   lowCut: { key: 'lowCut', label: 'Low cut', module: 'tone', min: LOW_CUT_OFF, max: 1000, step: 1, scale: 'log', hint: 'Removes everything below this frequency: rumble, boom, or most of the body for a thin radio sound.', format: (v) => (v <= LOW_CUT_OFF ? 'Off' : hz(v)) },
   highCut: { key: 'highCut', label: 'High cut', module: 'tone', min: 1000, max: HIGH_CUT_OFF, step: 10, scale: 'log', hint: 'Removes everything above this frequency: hiss, or most of the clarity for a muffled sound.', format: (v) => (v >= HIGH_CUT_OFF ? 'Off' : hz(v)) },
-  deEss: { key: 'deEss', label: 'De-ess', module: 'tone', min: 0, max: 12, step: 0.5, hint: 'Turns down harsh "s" and "sh" sounds by this much, without dulling the rest.', format: (v) => (v > 0 ? `−${v.toFixed(1)} dB` : 'Off') },
+  deEss: { key: 'deEss', label: 'De-ess', module: 'tone', min: 0, max: 12, step: 0.5, hint: 'Turns down the hiss of harsh "s" and "sh" sounds by up to this much, without dulling the rest.', format: (v) => (v > 0 ? `−${v.toFixed(1)} dB` : 'Off') },
 
   // Colour & dynamics
   clean: { key: 'clean', label: 'Clean', module: 'colour', ...amount, hint: 'Turns down room noise and hiss in the gaps between words, so compression and brightening do not drag it up.' },
