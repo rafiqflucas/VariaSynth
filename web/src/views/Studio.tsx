@@ -120,8 +120,16 @@ export function Studio({ voice, history, off, onOffChange, heard }: StudioProps)
 
   const set = (patch: Partial<TuningSettings>) => history.set({ ...settings, ...patch });
   const bind: ParamBinding = { settings, set };
-  /** Replaces the whole tuning (preset, version, borrow…). Everything is switched back on so the result is audible. */
+  /**
+   * Replaces the whole tuning (preset, version, borrow…) as one undo step of its own, however quickly
+   * it follows the last change. Everything is switched back on so the result is audible.
+   */
   const replace = (next: TuningSettings) => {
+    if (!settingsEqual(next, settings)) history.step(next);
+    if (off.size > 0) onOffChange(new Set());
+  };
+  /** The same for a slider that sweeps through whole tunings (morph, amount): its drag is one step. */
+  const blend = (next: TuningSettings) => {
     history.set(next);
     if (off.size > 0) onOffChange(new Set());
   };
@@ -148,7 +156,7 @@ export function Studio({ voice, history, off, onOffChange, heard }: StudioProps)
       if (!next.delete(id)) next.add(id);
       onOffChange(next);
     },
-    onReset: () => history.set(resetModule(settings, MODULE[id])),
+    onReset: () => history.step(resetModule(settings, MODULE[id])),
     collapsed: folded.has(id),
     onCollapse: () => toggleFolded(id),
     expanded: expanded.has(id),
@@ -233,10 +241,10 @@ export function Studio({ voice, history, off, onOffChange, heard }: StudioProps)
       />
 
       <PresetBar voice={voice} settings={settings} history={history} onReplace={replace} />
-      <VersionBar voiceId={voice.id} settings={settings} onReplace={replace} />
+      <VersionBar voiceId={voice.id} settings={settings} onReplace={replace} onBlend={blend} />
       <ChangesStrip
         settings={settings}
-        onReset={(key) => set(key === 'eq' ? { eq: [...DEFAULT_SETTINGS.eq] } : { [key]: DEFAULT_SETTINGS[key] })}
+        onReset={(key) => history.step({ ...settings, ...(key === 'eq' ? { eq: [...DEFAULT_SETTINGS.eq] } : { [key]: DEFAULT_SETTINGS[key] }) })}
         onJump={(id, key) => {
           if (folded.has(id)) toggleFolded(id, false);
           // Dependent controls and the band faders live behind "More": open it if that is where the change is.
@@ -684,7 +692,17 @@ function loadVersions(voiceId: string): Versions {
  * Amount slider that turns the current tuning down toward the natural voice or exaggerates it.
  * Versions are kept in this browser, per voice.
  */
-function VersionBar({ voiceId, settings, onReplace }: { voiceId: string; settings: TuningSettings; onReplace: (s: TuningSettings) => void }) {
+function VersionBar({
+  voiceId,
+  settings,
+  onReplace,
+  onBlend,
+}: {
+  voiceId: string;
+  settings: TuningSettings;
+  onReplace: (s: TuningSettings) => void;
+  onBlend: (s: TuningSettings) => void;
+}) {
   const [versions, setVersions] = useState<Versions>(() => loadVersions(voiceId));
   const [t, setT] = useState(0);
   const morphRef = useRef<HTMLInputElement>(null);
@@ -700,7 +718,7 @@ function VersionBar({ voiceId, settings, onReplace }: { voiceId: string; setting
     const base = amountLive ? amount.base : settings;
     const clamped = Math.max(0, Math.min(1.5, value));
     setAmount({ base, value: clamped });
-    onReplace(scaleSettings(base, clamped));
+    onBlend(scaleSettings(base, clamped));
   };
 
   const store = (slot: keyof Versions) => {
@@ -718,7 +736,7 @@ function VersionBar({ voiceId, settings, onReplace }: { voiceId: string; setting
     if (!ready) return;
     const clamped = Math.max(0, Math.min(1, value));
     setT(clamped);
-    onReplace(mixSettings(versions.one!, versions.two!, clamped));
+    onBlend(mixSettings(versions.one!, versions.two!, clamped));
   };
 
   const latest = useRef({ t, morph, amountValue, applyAmount });

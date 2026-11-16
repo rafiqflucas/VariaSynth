@@ -105,10 +105,11 @@ public class FactoryPresetTests
                 Assert.True(Same(setting.Value, kept), $"{preset.Id}: {setting.Name} {setting.Value.GetRawText()} was stored as {kept.GetRawText()}.");
             }
 
-            // Everything the file leaves out is neutral.
-            foreach (var setting in stored.EnumerateObject().Where(s => !written.TryGetProperty(s.Name, out _)))
+            // The file lists exactly the settings that differ from the natural voice.
+            foreach (var setting in stored.EnumerateObject())
             {
-                Assert.True(Same(setting.Value, Defaults.GetProperty(setting.Name)), $"{preset.Id}: {setting.Name} is not neutral.");
+                bool neutral = Same(setting.Value, Defaults.GetProperty(setting.Name));
+                Assert.True(neutral != written.TryGetProperty(setting.Name, out _), $"{preset.Id}: {setting.Name} is {(neutral ? "neutral but listed" : "not neutral")}.");
             }
 
             Assert.Equal(stored.GetRawText(), JsonSerializer.SerializeToElement(preset.Settings.Sanitize(), JsonDefaults.Files).GetRawText());
@@ -156,18 +157,18 @@ public class FactoryPresetTests
     [Fact]
     public void Presets_keep_their_designed_values()
     {
-        TuningPreset Preset(string id) => FactoryPresets.All.Single(p => p.Id == id);
+        TuningSettings Preset(string id) => FactoryPresets.All.Single(p => p.Id == id).Settings;
 
-        var telephone = Preset("telephone").Settings;
+        var telephone = Preset("telephone");
         Assert.Equal((300, 3400, 0.25, 0.6, 0.1), (telephone.LowCut, telephone.HighCut, telephone.Drive, telephone.Compress, telephone.Crush));
+        Assert.Equal([0, 4, 4.5, 1, -1.5, 0, 2.5, 3.5, 1.5, 0], Preset("radio-host").Eq);
+        Assert.Equal((0.5, 450, 0.55, 0.2, 0.7), (Preset("canyon").Echo, Preset("canyon").EchoTime, Preset("canyon").EchoFeedback, Preset("canyon").Reverb, Preset("canyon").Room));
+        Assert.Equal((1, 30, 5, 9, 7), (Preset("one-note").Tune, Preset("one-note").TuneGlide, Preset("one-note").TuneScale, Preset("one-note").TuneKey, Preset("one-note").HarmonyInterval));
 
-        var sung = Preset("sung").Settings;
-        Assert.Equal((1, 0, 1, 0, 0.35), (sung.Tune, sung.TuneGlide, sung.TuneScale, sung.TuneKey, sung.Double));
-
-        var monster = Preset("monster").Settings;
-        Assert.Equal((-6, -3, 0.6, 0.7, -12), (monster.Pitch, monster.Formant, monster.Growl, monster.Harmony, monster.HarmonyInterval));
-
-        Assert.Equal([0, 4, 4.5, 1, -1.5, 0, 2.5, 3.5, 1.5, 0], Preset("radio-host").Settings.Eq);
-        Assert.Equal((0.5, 450, 0.55), (Preset("canyon").Settings.Echo, Preset("canyon").Settings.EchoTime, Preset("canyon").Settings.EchoFeedback));
+        // These designed values equal today's neutral ones, so the file leaves them out. Pinned here so that a
+        // changed default cannot quietly change the preset: octave-down monster, auto-tune in C, stadium echo gap.
+        Assert.Equal((0.7, -12), (Preset("monster").Harmony, Preset("monster").HarmonyInterval));
+        Assert.Equal((1, 0, 1, 0, 0.15, 0.4), (Preset("sung").Tune, Preset("sung").TuneGlide, Preset("sung").TuneScale, Preset("sung").TuneKey, Preset("sung").Reverb, Preset("sung").Room));
+        Assert.Equal((0.3, 280, 0.4), (Preset("stadium").Echo, Preset("stadium").EchoTime, Preset("stadium").EchoFeedback));
     }
 }

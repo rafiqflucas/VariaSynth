@@ -71,7 +71,10 @@ interface History<T> {
 
 export interface Undoable<T> {
   value: T;
+  /** A change that may be one of many in quick succession (a drag); grouped into one undo step. */
   set: (value: T) => void;
+  /** A change made in one go (a preset, a reset): always an undo step of its own. */
+  step: (value: T) => void;
   undo: () => void;
   redo: () => void;
   reset: (value: T) => void;
@@ -98,6 +101,15 @@ export function useUndoable<T>(initial: T, groupMs = 400): Undoable<T> {
     },
     [commit, groupMs],
   );
+
+  const step = useCallback((value: T) => {
+    window.clearTimeout(timer.current);
+    setH((s) => {
+      // An unfinished group (a drag still inside its pause) becomes a step first, so neither is lost.
+      const past = s.present === s.committed ? s.past : [...s.past, s.committed];
+      return { past: [...past, s.present].slice(-100), present: value, future: [], committed: value };
+    });
+  }, []);
 
   const undo = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -128,6 +140,7 @@ export function useUndoable<T>(initial: T, groupMs = 400): Undoable<T> {
   return {
     value: h.present,
     set,
+    step,
     undo,
     redo,
     reset,

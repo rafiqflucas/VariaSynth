@@ -159,7 +159,7 @@
     "description": "Deep and growling, shadowed by a second voice an octave below.",
     "category": "Character",
     "scope": null,
-    "settings": { "pitch": -6, "formant": -3, "growl": 0.6, "harmony": 0.7, "harmonyInterval": -12, "drive": 0.3, "speed": 0.9, "reverb": 0.2, "room": 0.6 }
+    "settings": { "pitch": -6, "formant": -3, "growl": 0.6, "harmony": 0.7, "drive": 0.3, "speed": 0.9, "reverb": 0.2, "room": 0.6 }
   },
   {
     "id": "robot",
@@ -175,7 +175,7 @@
     "description": "Snaps the pitch onto the notes of C major: the hard auto-tune effect, with a light double.",
     "category": "Character",
     "scope": null,
-    "settings": { "tune": 1, "tuneGlide": 0, "tuneScale": 1, "tuneKey": 0, "intonation": 1.2, "double": 0.35, "compress": 0.5, "reverb": 0.15, "room": 0.4 }
+    "settings": { "tune": 1, "tuneGlide": 0, "tuneScale": 1, "intonation": 1.2, "double": 0.35, "compress": 0.5, "reverb": 0.15 }
   },
   {
     "id": "one-note",
@@ -338,6 +338,6 @@
     "description": "Announcer echoes in a huge open arena.",
     "category": "Space",
     "scope": ["space"],
-    "settings": { "echo": 0.3, "echoTime": 280, "echoFeedback": 0.4, "reverb": 0.4, "room": 0.9 }
+    "settings": { "echo": 0.3, "echoFeedback": 0.4, "reverb": 0.4, "room": 0.9 }
   }
 ]
